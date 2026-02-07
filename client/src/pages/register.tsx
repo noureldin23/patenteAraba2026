@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Link, useLocation } from "wouter";
-import { UserPlus, Loader2, Camera, X } from "lucide-react";
+import { UserPlus, Loader2, Camera, X, Eye, EyeOff, Check, Circle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 
@@ -25,7 +25,15 @@ export default function RegisterPage() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const pwCriteria = [
+    { key: "len", met: password.length >= 6, it: "Almeno 6 caratteri", ar: "6 أحرف على الأقل" },
+    { key: "upper", met: /[A-Z]/.test(password), it: "Una lettera maiuscola", ar: "حرف كبير واحد" },
+    { key: "lower", met: /[a-z]/.test(password), it: "Una lettera minuscola", ar: "حرف صغير واحد" },
+    { key: "num", met: /[0-9]/.test(password), it: "Un numero", ar: "رقم واحد" },
+  ];
 
   const initials = `${(firstName || "")[0] || ""}${(lastName || "")[0] || ""}`.toUpperCase() || username.slice(0, 2).toUpperCase();
 
@@ -182,15 +190,36 @@ export default function RegisterPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t(lang, "password")}</Label>
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              data-testid="input-password"
-            />
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="pe-10"
+                data-testid="input-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute top-1/2 -translate-y-1/2 end-2 p-1 text-muted-foreground hover:text-foreground transition-colors"
+                tabIndex={-1}
+                data-testid="button-toggle-password"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            {password.length > 0 && (
+              <ul className="space-y-1 mt-2" data-testid="password-criteria-list">
+                {pwCriteria.map((c) => (
+                  <li key={c.key} className={`flex items-center gap-1.5 text-xs ${c.met ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
+                    {c.met ? <Check className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
+                    {lang === "ar" ? c.ar : c.it}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <Button type="submit" className="w-full" disabled={loading} data-testid="button-submit-register">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t(lang, "register")}
