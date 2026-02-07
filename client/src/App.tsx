@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import LoginPage from "@/pages/login";
@@ -16,6 +17,7 @@ import QuizPage from "@/pages/quiz";
 import DashboardPage from "@/pages/dashboard";
 import ChaptersListPage from "@/pages/chapters-list";
 import ProfilePage from "@/pages/profile";
+import { PrivacyPage, TermsPage, CookiePage } from "@/pages/legal";
 
 function Router() {
   return (
@@ -31,6 +33,9 @@ function Router() {
       <Route path="/quiz/errors" component={QuizPage} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route path="/profile" component={ProfilePage} />
+      <Route path="/privacy" component={PrivacyPage} />
+      <Route path="/terms" component={TermsPage} />
+      <Route path="/cookie" component={CookiePage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -42,11 +47,12 @@ function App() {
       <TooltipProvider>
         <LanguageProvider>
           <AuthProvider>
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="min-h-screen bg-background text-foreground flex flex-col">
               <Navbar />
-              <main>
+              <main className="flex-1">
                 <Router />
               </main>
+              <Footer />
             </div>
           </AuthProvider>
         </LanguageProvider>

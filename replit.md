@@ -15,14 +15,17 @@ Bilingual (Italian/Arabic) web application for Italian driving license (Patente 
 - `server/routes.ts` - All API endpoints (auth, chapters, lessons, quiz, dashboard, profile management)
 - `server/storage.ts` - Database CRUD operations + seed data
 - `server/db.ts` - Database connection
-- `client/src/App.tsx` - Main app with routing
+- `client/src/App.tsx` - Main app with routing + Footer
 - `client/src/lib/i18n.ts` - Translations (Italian/Arabic)
 - `client/src/contexts/LanguageContext.tsx` - Language switching + RTL
 - `client/src/contexts/AuthContext.tsx` - Authentication state
-- `client/src/components/QuizEngine.tsx` - Quiz engine (true/false, timer, navigation)
+- `client/src/components/QuizEngine.tsx` - Quiz engine (true/false, timer, navigation, auto-advance)
 - `client/src/components/Navbar.tsx` - Navigation bar with avatar dropdown
+- `client/src/components/Footer.tsx` - Site footer (3-column: Info, Links, Contacts + copyright bar)
+- `client/src/components/TextToSpeech.tsx` - Text-to-speech lesson reader (play/pause/reset)
 - `client/src/pages/profile.tsx` - User profile management page
-- `client/src/pages/` - All pages (home, login, register, chapters, chapter, lesson, quiz, dashboard, profile)
+- `client/src/pages/legal.tsx` - Privacy Policy, Terms, Cookie Policy placeholder pages
+- `client/src/pages/` - All pages (home, login, register, chapters, chapter, lesson, quiz, dashboard, profile, privacy, terms, cookie)
 
 ## Features
 - 25 chapters covering all driving license topics
@@ -30,11 +33,15 @@ Bilingual (Italian/Arabic) web application for Italian driving license (Patente 
 - Three quiz modes: general (random), chapter-specific, error-focused
 - Bilingual content (Italian + Arabic) with RTL support
 - User dashboard with exam readiness evaluation
-- Progress tracking per chapter/lesson
+- Progress tracking per chapter/lesson with completion confirmation
 - Session-based authentication with bcrypt password hashing
 - User profile management: editable name/email, profile photo upload, password change with strength meter
 - Personalized home page with avatar and greeting ("Ciao, {Nome}" / "مرحبًا، {الاسم}")
 - Navbar avatar dropdown with Dashboard/Profile/Logout menu
+- Text-to-speech lesson reading mode (play/pause/reset) using Web Speech API
+- Quiz auto-advance after answering + submit button at top with confirmation
+- Footer with 3-column layout (Info, Links, Contacts) + copyright bar
+- Legal pages: Privacy Policy, Terms, Cookie Policy (placeholder)
 
 ## Running
 - `npm run dev` starts the Express + Vite development server on port 5000

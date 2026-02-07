@@ -11,6 +11,7 @@ import type { Lesson, Chapter } from "@shared/schema";
 import { useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { TextToSpeech } from "@/components/TextToSpeech";
 
 interface LessonData {
   lesson: Lesson;
@@ -88,6 +89,8 @@ export default function LessonPage() {
       </div>
 
       <h1 className="text-2xl font-bold">{lessonTitle}</h1>
+
+      <TextToSpeech text={primaryContent} speechLang={lang} />
 
       <Card className="p-6">
         <div className="prose prose-sm dark:prose-invert max-w-none" dir={lang === "ar" ? "rtl" : "ltr"}>
