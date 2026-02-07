@@ -71,6 +71,7 @@ export const userLessonProgress = pgTable("user_lesson_progress", {
   userId: integer("user_id").notNull(),
   lessonId: integer("lesson_id").notNull(),
   visitedAt: timestamp("visited_at").notNull().defaultNow(),
+  completed: boolean("completed").notNull().default(false),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({

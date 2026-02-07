@@ -7,15 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookOpen, Play, ChevronLeft, ChevronRight } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { BookOpen, Play, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
 import { getChapterImage } from "@/lib/chapterImages";
 import type { Chapter, Lesson } from "@shared/schema";
-import { apiRequest } from "@/lib/queryClient";
 
 interface ChapterData {
   chapter: Chapter;
   lessons: Lesson[];
   questionsCount: number;
+  completedLessonIds: number[];
 }
 
 export default function ChapterPage() {
@@ -46,9 +47,13 @@ export default function ChapterPage() {
 
   if (!data) return null;
 
-  const { chapter, lessons, questionsCount } = data;
+  const { chapter, lessons, questionsCount, completedLessonIds = [] } = data;
   const title = lang === "ar" ? chapter.titleAr : chapter.titleIt;
   const category = lang === "ar" ? chapter.categoryAr : chapter.categoryIt;
+
+  const completedCount = completedLessonIds.length;
+  const totalLessons = lessons.length;
+  const progressPercent = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
@@ -81,6 +86,16 @@ export default function ChapterPage() {
         </div>
       </div>
 
+      {user && totalLessons > 0 && (
+        <div className="space-y-2" data-testid="chapter-progress-section">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="text-muted-foreground">{t(lang, "progress")}</span>
+            <span className="font-medium">{completedCount}/{totalLessons} ({progressPercent}%)</span>
+          </div>
+          <Progress value={progressPercent} className="h-2" />
+        </div>
+      )}
+
       {questionsCount > 0 && (
         <Link href={`/quiz/chapter/${chapter.id}`}>
           <Button className="gap-2 w-full sm:w-auto" data-testid="button-start-chapter-quiz">
@@ -102,6 +117,7 @@ export default function ChapterPage() {
         ) : (
           lessons.map((lesson, idx) => {
             const lessonTitle = lang === "ar" ? lesson.titleAr : lesson.titleIt;
+            const isLessonCompleted = completedLessonIds.includes(lesson.id);
             return (
               <Link key={lesson.id} href={`/lesson/${lesson.id}`}>
                 <Card
@@ -109,10 +125,17 @@ export default function ChapterPage() {
                   data-testid={`card-lesson-${lesson.id}`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center shrink-0 text-sm font-medium text-secondary-foreground">
-                      {idx + 1}
+                    <div className={`w-8 h-8 rounded-md flex items-center justify-center shrink-0 text-sm font-medium ${
+                      isLessonCompleted
+                        ? "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400"
+                        : "bg-secondary text-secondary-foreground"
+                    }`}>
+                      {isLessonCompleted ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
                     </div>
-                    <h3 className="font-medium text-sm">{lessonTitle}</h3>
+                    <h3 className="font-medium text-sm flex-1">{lessonTitle}</h3>
+                    {isLessonCompleted && (
+                      <span className="text-xs text-green-600 dark:text-green-400">{t(lang, "completed")}</span>
+                    )}
                   </div>
                 </Card>
               </Link>

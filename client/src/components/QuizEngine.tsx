@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { t } from "@/lib/i18n";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight, Trophy, RotateCcw, Home } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight, Trophy, RotateCcw, Home, Send } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Question } from "@shared/schema";
 import { Link } from "wouter";
@@ -36,6 +36,8 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
   const [startTime] = useState(Date.now());
   const [results, setResults] = useState<AnswerRecord[]>([]);
   const [saving, setSaving] = useState(false);
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const totalQuestions = questions.length;
   const currentQuestion = questions[currentIndex];
@@ -55,10 +57,23 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
     return () => clearInterval(interval);
   }, [phase]);
 
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
+    };
+  }, []);
+
   const handleAnswer = (answer: boolean) => {
     const newAnswers = new Map(answers);
     newAnswers.set(currentQuestion.id, answer);
     setAnswers(newAnswers);
+
+    if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
+    autoAdvanceTimer.current = setTimeout(() => {
+      if (currentIndex < totalQuestions - 1) {
+        setCurrentIndex((i) => i + 1);
+      }
+    }, 400);
   };
 
   const handleSubmit = useCallback(async () => {
@@ -74,6 +89,7 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
 
     setResults(answerRecords);
     setPhase("results");
+    setShowConfirmDialog(false);
 
     if (user) {
       setSaving(true);
@@ -215,9 +231,21 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
             {t(lang, "questionNum")} {currentIndex + 1} {t(lang, "of")} {totalQuestions}
           </Badge>
         </div>
-        <div className={`flex items-center gap-2 ${timeLeft < 120 ? "text-red-500" : "text-muted-foreground"}`}>
-          <Clock className="w-4 h-4" />
-          <span className="text-sm font-mono font-medium">{formatTime(timeLeft)}</span>
+        <div className="flex items-center gap-3">
+          <div className={`flex items-center gap-2 ${timeLeft < 120 ? "text-red-500" : "text-muted-foreground"}`}>
+            <Clock className="w-4 h-4" />
+            <span className="text-sm font-mono font-medium">{formatTime(timeLeft)}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={() => setShowConfirmDialog(true)}
+            className="gap-1.5"
+            data-testid="button-submit-quiz-top"
+          >
+            <Send className="w-3.5 h-3.5" />
+            {t(lang, "submitQuiz")}
+          </Button>
         </div>
       </div>
 
@@ -225,6 +253,22 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
       <p className="text-xs text-muted-foreground text-center">
         {answeredCount}/{totalQuestions} {t(lang, "questionsCount")}
       </p>
+
+      {showConfirmDialog && (
+        <Card className="p-4 border-destructive">
+          <p className="text-sm mb-3">
+            {t(lang, "confirmSubmitQuiz")} {answeredCount} {t(lang, "answeredOf")} {totalQuestions}.
+          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button size="sm" variant="destructive" onClick={handleSubmit} data-testid="button-confirm-submit-quiz">
+              {t(lang, "submit")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setShowConfirmDialog(false)} data-testid="button-cancel-submit">
+              {lang === "ar" ? "إلغاء" : "Annulla"}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       <Card className="p-6">
         <p className="text-base font-medium leading-relaxed mb-3" data-testid="text-question">

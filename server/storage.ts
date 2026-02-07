@@ -28,6 +28,9 @@ export interface IStorage {
   getUserErrors(userId: number, limit?: number): Promise<{ questionId: number; textIt: string; textAr: string; errorCount: number }[]>;
   getUserErrorQuestionIds(userId: number, limit?: number): Promise<number[]>;
   markLessonVisited(userId: number, lessonId: number): Promise<void>;
+  markLessonCompleted(userId: number, lessonId: number): Promise<void>;
+  isLessonCompleted(userId: number, lessonId: number): Promise<boolean>;
+  getCompletedLessonsForChapter(userId: number, chapterId: number): Promise<number[]>;
   getUserProgress(userId: number): Promise<{ chaptersStarted: number; lessonsVisited: number; totalQuizzes: number; avgScore: number; totalTime: number }>;
   getChapterProgress(userId: number, chapterId: number): Promise<number>;
   seedDatabase(): Promise<void>;
@@ -163,6 +166,35 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async markLessonCompleted(userId: number, lessonId: number): Promise<void> {
+    const existing = await db.select().from(userLessonProgress)
+      .where(and(eq(userLessonProgress.userId, userId), eq(userLessonProgress.lessonId, lessonId)))
+      .limit(1);
+    if (existing.length === 0) {
+      await db.insert(userLessonProgress).values({ userId, lessonId, completed: true });
+    } else {
+      await db.update(userLessonProgress)
+        .set({ completed: true })
+        .where(and(eq(userLessonProgress.userId, userId), eq(userLessonProgress.lessonId, lessonId)));
+    }
+  }
+
+  async isLessonCompleted(userId: number, lessonId: number): Promise<boolean> {
+    const result = await db.select().from(userLessonProgress)
+      .where(and(eq(userLessonProgress.userId, userId), eq(userLessonProgress.lessonId, lessonId), eq(userLessonProgress.completed, true)))
+      .limit(1);
+    return result.length > 0;
+  }
+
+  async getCompletedLessonsForChapter(userId: number, chapterId: number): Promise<number[]> {
+    const result = await db.execute(sql`
+      SELECT ulp.lesson_id FROM user_lesson_progress ulp
+      JOIN lessons l ON ulp.lesson_id = l.id
+      WHERE ulp.user_id = ${userId} AND l.chapter_id = ${chapterId} AND ulp.completed = true
+    `);
+    return (result.rows as any[]).map(r => r.lesson_id);
+  }
+
   async getUserProgress(userId: number): Promise<{ chaptersStarted: number; lessonsVisited: number; totalQuizzes: number; avgScore: number; totalTime: number }> {
     const quizStats = await db.execute(sql`
       SELECT COUNT(*)::int as total, COALESCE(AVG(score * 100.0 / NULLIF(total, 0)), 0)::int as avg_score,
@@ -191,16 +223,16 @@ export class DatabaseStorage implements IStorage {
 
   async getChapterProgress(userId: number, chapterId: number): Promise<number> {
     const totalLessons = await db.select({ count: sql<number>`count(*)::int` }).from(lessons).where(eq(lessons.chapterId, chapterId));
-    const visitedLessons = await db.execute(sql`
+    const completedLessons = await db.execute(sql`
       SELECT COUNT(DISTINCT ulp.lesson_id)::int as count
       FROM user_lesson_progress ulp
       JOIN lessons l ON ulp.lesson_id = l.id
-      WHERE ulp.user_id = ${userId} AND l.chapter_id = ${chapterId}
+      WHERE ulp.user_id = ${userId} AND l.chapter_id = ${chapterId} AND ulp.completed = true
     `);
     const total = totalLessons[0]?.count ?? 0;
-    const visited = (visitedLessons.rows[0] as any)?.count ?? 0;
+    const completed = (completedLessons.rows[0] as any)?.count ?? 0;
     if (total === 0) return 0;
-    return Math.round((visited / total) * 100);
+    return Math.round((completed / total) * 100);
   }
 
   async seedDatabase(): Promise<void> {

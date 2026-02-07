@@ -156,7 +156,11 @@ export async function registerRoutes(
       }
       const chapterLessons = await storage.getLessonsByChapter(id);
       const questionsCount = await storage.getQuestionsCount(id);
-      res.json({ chapter, lessons: chapterLessons, questionsCount });
+      let completedLessonIds: number[] = [];
+      if (req.session.userId) {
+        completedLessonIds = await storage.getCompletedLessonsForChapter(req.session.userId, id);
+      }
+      res.json({ chapter, lessons: chapterLessons, questionsCount, completedLessonIds });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
@@ -181,6 +185,26 @@ export async function registerRoutes(
       const lessonId = parseInt(req.params.id);
       await storage.markLessonVisited(req.session.userId!, lessonId);
       res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/lessons/:id/complete", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const lessonId = parseInt(req.params.id);
+      await storage.markLessonCompleted(req.session.userId!, lessonId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/lessons/:id/status", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const lessonId = parseInt(req.params.id);
+      const completed = await storage.isLessonCompleted(req.session.userId!, lessonId);
+      res.json({ completed });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }

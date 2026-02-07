@@ -102,6 +102,11 @@ export const translations = {
     welcomeBack: "Ciao",
     photoUploaded: "Foto caricata",
     photoRemoved: "Foto rimossa",
+    confirmStudy: "Ho letto questa lezione",
+    studyConfirmed: "Lezione completata",
+    submitQuiz: "Consegna quiz",
+    confirmSubmitQuiz: "Sei sicuro di voler consegnare? Hai risposto a",
+    answeredOf: "domande su",
   },
   ar: {
     appName: "رخصة القيادة B",
@@ -204,6 +209,11 @@ export const translations = {
     welcomeBack: "مرحبًا",
     photoUploaded: "تم رفع الصورة",
     photoRemoved: "تم إزالة الصورة",
+    confirmStudy: "لقد قرأت هذا الدرس",
+    studyConfirmed: "تم إكمال الدرس",
+    submitQuiz: "تسليم الاختبار",
+    confirmSubmitQuiz: "هل أنت متأكد من التسليم؟ لقد أجبت على",
+    answeredOf: "أسئلة من أصل",
   },
 } as const;
 
