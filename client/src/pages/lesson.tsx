@@ -71,10 +71,6 @@ export default function LessonPage() {
   const chapterTitle = lang === "ar" ? chapter.titleAr : chapter.titleIt;
   const lessonTitle = lang === "ar" ? lesson.titleAr : lesson.titleIt;
 
-  const primaryContent = lang === "ar" ? lesson.contentAr : lesson.contentIt;
-  const secondaryContent = lang === "ar" ? lesson.contentIt : lesson.contentAr;
-  const secondaryLabel = lang === "ar" ? t(lang, "italianVersion") : t(lang, "arabicVersion");
-
   const isCompleted = statusData?.completed === true;
 
   return (
@@ -90,25 +86,28 @@ export default function LessonPage() {
 
       <h1 className="text-2xl font-bold">{lessonTitle}</h1>
 
-      <TextToSpeech text={primaryContent} speechLang={lang} />
-
-      <Card className="p-6">
-        <div className="prose prose-sm dark:prose-invert max-w-none" dir={lang === "ar" ? "rtl" : "ltr"}>
-          {primaryContent.split("\n").map((p, i) => (
-            p.trim() ? <p key={i}>{p}</p> : null
-          ))}
-        </div>
-      </Card>
-
-      {secondaryContent && (
+      <div className="space-y-2">
+        <TextToSpeech text={lesson.contentIt} speechLang="it" label={t(lang, "italianVersion")} />
         <Card className="p-6">
-          <h3 className="text-sm font-medium text-muted-foreground mb-3">{secondaryLabel}</h3>
-          <div className="prose prose-sm dark:prose-invert max-w-none" dir={lang === "ar" ? "ltr" : "rtl"}>
-            {secondaryContent.split("\n").map((p, i) => (
+          <div className="prose prose-sm dark:prose-invert max-w-none" dir="ltr">
+            {lesson.contentIt.split("\n").map((p, i) => (
               p.trim() ? <p key={i}>{p}</p> : null
             ))}
           </div>
         </Card>
+      </div>
+
+      {lesson.contentAr && (
+        <div className="space-y-2">
+          <TextToSpeech text={lesson.contentAr} speechLang="ar" label={t(lang, "arabicVersion")} />
+          <Card className="p-6">
+            <div className="prose prose-sm dark:prose-invert max-w-none" dir="rtl">
+              {lesson.contentAr.split("\n").map((p, i) => (
+                p.trim() ? <p key={i}>{p}</p> : null
+              ))}
+            </div>
+          </Card>
+        </div>
       )}
 
       {user && (

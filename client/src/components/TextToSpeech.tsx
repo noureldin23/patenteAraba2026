@@ -8,11 +8,12 @@ import { Play, Pause, RotateCcw, Volume2 } from "lucide-react";
 interface TextToSpeechProps {
   text: string;
   speechLang: string;
+  label?: string;
 }
 
 type TtsState = "idle" | "playing" | "paused";
 
-export function TextToSpeech({ text, speechLang }: TextToSpeechProps) {
+export function TextToSpeech({ text, speechLang, label }: TextToSpeechProps) {
   const { lang } = useLanguage();
   const [state, setState] = useState<TtsState>("idle");
   const [supported, setSupported] = useState(true);
@@ -93,6 +94,7 @@ export function TextToSpeech({ text, speechLang }: TextToSpeechProps) {
     <Card className="p-3">
       <div className="flex items-center gap-3 flex-wrap">
         <Volume2 className="w-4 h-4 text-muted-foreground shrink-0" />
+        {label && <span className="text-sm font-medium">{label}</span>}
         <span className="text-sm text-muted-foreground">{stateLabel}</span>
         <div className="flex items-center gap-1.5">
           {state === "playing" ? (
