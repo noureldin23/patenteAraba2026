@@ -1,18 +1,98 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
+  email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  role: text("role").notNull().default("user"),
+  languagePreference: text("language_preference").notNull().default("it"),
+});
+
+export const chapters = pgTable("chapters", {
+  id: serial("id").primaryKey(),
+  titleIt: text("title_it").notNull(),
+  titleAr: text("title_ar").notNull(),
+  descriptionIt: text("description_it").notNull().default(""),
+  descriptionAr: text("description_ar").notNull().default(""),
+  categoryIt: text("category_it").notNull().default(""),
+  categoryAr: text("category_ar").notNull().default(""),
+  orderNum: integer("order_num").notNull().default(0),
+  iconName: text("icon_name").notNull().default("BookOpen"),
+});
+
+export const lessons = pgTable("lessons", {
+  id: serial("id").primaryKey(),
+  chapterId: integer("chapter_id").notNull(),
+  titleIt: text("title_it").notNull(),
+  titleAr: text("title_ar").notNull(),
+  contentIt: text("content_it").notNull(),
+  contentAr: text("content_ar").notNull(),
+  orderNum: integer("order_num").notNull().default(0),
+});
+
+export const questions = pgTable("questions", {
+  id: serial("id").primaryKey(),
+  chapterId: integer("chapter_id").notNull(),
+  textIt: text("text_it").notNull(),
+  textAr: text("text_ar").notNull(),
+  isTrue: boolean("is_true").notNull(),
+  explanationIt: text("explanation_it").notNull().default(""),
+  explanationAr: text("explanation_ar").notNull().default(""),
+  blockCode: text("block_code").notNull().default(""),
+});
+
+export const quizResults = pgTable("quiz_results", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  mode: text("mode").notNull(),
+  score: integer("score").notNull(),
+  total: integer("total").notNull(),
+  timeSpent: integer("time_spent").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const quizAnswers = pgTable("quiz_answers", {
+  id: serial("id").primaryKey(),
+  quizResultId: integer("quiz_result_id").notNull(),
+  questionId: integer("question_id").notNull(),
+  userAnswer: boolean("user_answer").notNull(),
+  isCorrect: boolean("is_correct").notNull(),
+});
+
+export const userLessonProgress = pgTable("user_lesson_progress", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  lessonId: integer("lesson_id").notNull(),
+  visitedAt: timestamp("visited_at").notNull().defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
+  email: true,
   password: true,
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export const loginSchema = z.object({
+  username: z.string().min(1),
+  password: z.string().min(1),
+});
+
+export const insertChapterSchema = createInsertSchema(chapters).omit({ id: true });
+export const insertLessonSchema = createInsertSchema(lessons).omit({ id: true });
+export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true });
+export const insertQuizResultSchema = createInsertSchema(quizResults).omit({ id: true, createdAt: true });
+export const insertQuizAnswerSchema = createInsertSchema(quizAnswers).omit({ id: true });
+export const insertUserLessonProgressSchema = createInsertSchema(userLessonProgress).omit({ id: true, visitedAt: true });
+
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Chapter = typeof chapters.$inferSelect;
+export type Lesson = typeof lessons.$inferSelect;
+export type Question = typeof questions.$inferSelect;
+export type QuizResult = typeof quizResults.$inferSelect;
+export type QuizAnswer = typeof quizAnswers.$inferSelect;
+export type UserLessonProgress = typeof userLessonProgress.$inferSelect;

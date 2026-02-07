@@ -1,16 +1,287 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import session from "express-session";
+import pgSession from "connect-pg-simple";
+import bcrypt from "bcryptjs";
+
+declare module "express-session" {
+  interface SessionData {
+    userId?: number;
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  const PgStore = pgSession(session);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.use(
+    session({
+      store: new PgStore({
+        conString: process.env.DATABASE_URL,
+        createTableIfMissing: true,
+      }),
+      secret: process.env.SESSION_SECRET || "patente-b-secret-key-2024",
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        maxAge: 30 * 24 * 60 * 60 * 1000,
+        httpOnly: true,
+        secure: false,
+        sameSite: "lax",
+      },
+    })
+  );
+
+  function requireAuth(req: Request, res: Response, next: Function) {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    next();
+  }
+
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
+    try {
+      const { username, email, password } = req.body;
+      if (!username || !email || !password) {
+        return res.status(400).json({ message: "Missing fields" });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+
+      const existing = await storage.getUserByUsername(username);
+      if (existing) {
+        return res.status(409).json({ message: "Username already exists" });
+      }
+
+      const user = await storage.createUser({ username, email, password });
+      req.session.userId = user.id;
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ message: "Missing fields" });
+      }
+
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      const valid = await bcrypt.compare(password, user.password);
+      if (!valid) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      req.session.userId = user.id;
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/auth/logout", (req: Request, res: Response) => {
+    req.session.destroy(() => {
+      res.json({ ok: true });
+    });
+  });
+
+  app.get("/api/auth/me", async (req: Request, res: Response) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Not logged in" });
+    }
+    const user = await storage.getUser(req.session.userId);
+    if (!user) {
+      return res.status(401).json({ message: "User not found" });
+    }
+    const { password: _, ...safeUser } = user;
+    res.json(safeUser);
+  });
+
+  app.get("/api/chapters", async (req: Request, res: Response) => {
+    try {
+      const allChapters = await storage.getAllChapters();
+      const result = await Promise.all(
+        allChapters.map(async (ch) => {
+          const qCount = await storage.getQuestionsCount(ch.id);
+          let progress = 0;
+          if (req.session.userId) {
+            progress = await storage.getChapterProgress(req.session.userId, ch.id);
+          }
+          return { ...ch, questionsCount: qCount, progress };
+        })
+      );
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/chapters/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const chapter = await storage.getChapter(id);
+      if (!chapter) {
+        return res.status(404).json({ message: "Chapter not found" });
+      }
+      const chapterLessons = await storage.getLessonsByChapter(id);
+      const questionsCount = await storage.getQuestionsCount(id);
+      res.json({ chapter, lessons: chapterLessons, questionsCount });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/lessons/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const lesson = await storage.getLesson(id);
+      if (!lesson) {
+        return res.status(404).json({ message: "Lesson not found" });
+      }
+      const chapter = await storage.getChapter(lesson.chapterId);
+      res.json({ lesson, chapter });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/lessons/:id/visit", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const lessonId = parseInt(req.params.id);
+      await storage.markLessonVisited(req.session.userId!, lessonId);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/quiz/questions", async (req: Request, res: Response) => {
+    try {
+      const mode = req.query.mode as string;
+      const chapterId = req.query.chapterId ? parseInt(req.query.chapterId as string) : undefined;
+      let quizQuestions;
+
+      if (mode === "chapter" && chapterId) {
+        const allChapterQs = await storage.getQuestionsByChapter(chapterId);
+        quizQuestions = shuffleArray(allChapterQs).slice(0, 30);
+      } else if (mode === "errors" && req.session.userId) {
+        const errorIds = await storage.getUserErrorQuestionIds(req.session.userId, 30);
+        if (errorIds.length === 0) {
+          return res.json([]);
+        }
+        quizQuestions = await storage.getQuestionsByIds(errorIds);
+        quizQuestions = shuffleArray(quizQuestions);
+      } else {
+        quizQuestions = await storage.getRandomQuestions(30);
+      }
+
+      res.json(quizQuestions);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/quiz/submit", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { mode, score, total, timeSpent, answers } = req.body;
+      const result = await storage.saveQuizResult(req.session.userId!, mode, score, total, timeSpent);
+      await storage.saveQuizAnswers(result.id, answers);
+      res.json({ ok: true, resultId: result.id });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/dashboard", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const progress = await storage.getUserProgress(userId);
+      const recentQuizzes = await storage.getQuizResults(userId, 10);
+      const topErrors = await storage.getUserErrors(userId, 10);
+      const allChapters = await storage.getAllChapters();
+
+      const totalChapters = allChapters.length;
+      const overallProgress = totalChapters > 0 ? Math.round((progress.chaptersStarted / totalChapters) * 100) : 0;
+
+      let readinessStatus: "ready" | "almost" | "not_ready" = "not_ready";
+      let message = "Fai più quiz per ottenere una valutazione accurata.";
+      let messageAr = "قم بإجراء المزيد من الاختبارات للحصول على تقييم دقيق.";
+      const suggestions: string[] = [];
+      const suggestionsAr: string[] = [];
+
+      if (progress.totalQuizzes >= 5) {
+        if (progress.avgScore >= 85 && progress.totalQuizzes >= 10) {
+          readinessStatus = "ready";
+          message = "Ottimo lavoro! I tuoi risultati sono molto buoni.";
+          messageAr = "عمل ممتاز! نتائجك جيدة جدًا.";
+        } else if (progress.avgScore >= 70) {
+          readinessStatus = "almost";
+          message = "Sei quasi pronto! Continua a esercitarti.";
+          messageAr = "أنت شبه جاهز! استمر في التمرين.";
+        } else {
+          message = "Hai bisogno di più pratica. Concentrati sui capitoli difficili.";
+          messageAr = "تحتاج إلى المزيد من التمرين. ركز على الفصول الصعبة.";
+        }
+
+        if (progress.avgScore < 85) {
+          suggestions.push("Porta la media sopra 85%");
+          suggestionsAr.push("ارفع المعدل فوق 85%");
+        }
+        if (topErrors.length > 0) {
+          suggestions.push("Fai il quiz sui tuoi errori");
+          suggestionsAr.push("قم بإجراء اختبار أخطائك");
+        }
+        if (progress.totalQuizzes < 10) {
+          suggestions.push("Completa almeno 10 quiz");
+          suggestionsAr.push("أكمل 10 اختبارات على الأقل");
+        }
+      } else {
+        suggestions.push("Completa almeno 5 quiz per la valutazione");
+        suggestionsAr.push("أكمل 5 اختبارات على الأقل للتقييم");
+      }
+
+      res.json({
+        totalQuizzes: progress.totalQuizzes,
+        averageScore: progress.avgScore,
+        totalStudyTime: progress.totalTime,
+        overallProgress,
+        recentQuizzes,
+        topErrors,
+        readiness: {
+          status: readinessStatus,
+          message,
+          messageAr,
+          suggestions,
+          suggestionsAr,
+        },
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  await storage.seedDatabase();
 
   return httpServer;
+}
+
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
 }
