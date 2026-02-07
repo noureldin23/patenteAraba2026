@@ -76,10 +76,17 @@ export default function RegisterPage() {
 
       setLocation("/");
     } catch (err: any) {
+      let description = lang === "ar" ? "حاول مرة أخرى" : "Riprova";
+      const msg = err.message || "";
+      if (msg.includes("USERNAME_TAKEN") || msg.includes("Username already exists")) {
+        description = lang === "ar" ? "اسم المستخدم مستخدم بالفعل" : "Nome utente già in uso";
+      } else if (msg.includes("EMAIL_TAKEN") || msg.includes("Email already registered") || msg.includes("users_email_unique")) {
+        description = lang === "ar" ? "البريد الإلكتروني مسجل بالفعل" : "Email già registrata";
+      }
       toast({
         variant: "destructive",
         title: lang === "ar" ? "خطأ في التسجيل" : "Errore di registrazione",
-        description: err.message || (lang === "ar" ? "حاول مرة أخرى" : "Riprova"),
+        description,
       });
     } finally {
       setLoading(false);
