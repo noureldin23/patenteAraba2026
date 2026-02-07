@@ -12,6 +12,8 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; profileImageUrl?: string | null }): Promise<User | undefined>;
+  updateUserPassword(id: number, hashedPassword: string): Promise<void>;
   getAllChapters(): Promise<Chapter[]>;
   getChapter(id: number): Promise<Chapter | undefined>;
   getLessonsByChapter(chapterId: number): Promise<Lesson[]>;
@@ -50,6 +52,21 @@ export class DatabaseStorage implements IStorage {
       password: hashedPassword,
     }).returning();
     return result[0];
+  }
+
+  async updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; profileImageUrl?: string | null }): Promise<User | undefined> {
+    const updates: Record<string, any> = {};
+    if (data.firstName !== undefined) updates.firstName = data.firstName;
+    if (data.lastName !== undefined) updates.lastName = data.lastName;
+    if (data.email !== undefined) updates.email = data.email;
+    if (data.profileImageUrl !== undefined) updates.profileImageUrl = data.profileImageUrl;
+    if (Object.keys(updates).length === 0) return this.getUser(id);
+    const result = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async updateUserPassword(id: number, hashedPassword: string): Promise<void> {
+    await db.update(users).set({ password: hashedPassword }).where(eq(users.id, id));
   }
 
   async getAllChapters(): Promise<Chapter[]> {
