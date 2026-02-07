@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookOpen, Play, ChevronLeft, ChevronRight } from "lucide-react";
+import { getChapterImage } from "@/lib/chapterImages";
 import type { Chapter, Lesson } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -59,6 +60,17 @@ export default function ChapterPage() {
           </Button>
         </Link>
       </div>
+
+      {getChapterImage(chapter.orderNum) && (
+        <div className="w-full h-40 sm:h-52 overflow-hidden rounded-md">
+          <img
+            src={getChapterImage(chapter.orderNum)}
+            alt={title}
+            className="w-full h-full object-cover"
+            data-testid="img-chapter-detail"
+          />
+        </div>
+      )}
 
       <div>
         <h1 className="text-2xl font-bold mb-1">{title}</h1>

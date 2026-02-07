@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import { Shuffle, BookOpen, AlertCircle, GraduationCap } from "lucide-react";
+import { MotivationalBanner } from "@/components/MotivationalBanner";
 import type { Chapter } from "@shared/schema";
 
 interface ChapterWithMeta extends Chapter {
@@ -66,6 +67,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <MotivationalBanner />
 
       {!user && (
         <Card className="p-3 flex items-center gap-2">
