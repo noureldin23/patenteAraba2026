@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
 import { Shuffle, BookOpen, AlertCircle, GraduationCap } from "lucide-react";
 import { MotivationalBanner } from "@/components/MotivationalBanner";
+import heroBg from "@/assets/images/hero-bg.png";
 import type { Chapter } from "@shared/schema";
 
 interface ChapterWithMeta extends Chapter {
@@ -27,24 +28,30 @@ export default function HomePage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
-      <section className="relative overflow-hidden rounded-lg bg-primary p-6 sm:p-8">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary to-primary/80" />
-        <div className="relative z-10">
+      <section className="relative overflow-hidden rounded-lg min-h-[220px]" data-testid="hero-section">
+        <img
+          src={heroBg}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover"
+          data-testid="img-hero-bg"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/60 to-black/40" />
+        <div className="relative z-10 p-6 sm:p-8">
           <div className="flex items-start gap-4 flex-wrap">
-            <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-8 h-8 text-primary-foreground" />
+            <div className="w-16 h-16 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+              <GraduationCap className="w-8 h-8 text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold text-primary-foreground mb-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
                 {t(lang, "welcomeTitle")}
               </h1>
-              <p className="text-primary-foreground/80 text-sm sm:text-base mb-1">
+              <p className="text-white/85 text-sm sm:text-base mb-1">
                 {t(lang, "welcomeSubtitle")}
               </p>
-              <p className="text-primary-foreground/70 text-sm mt-3">
+              <p className="text-white/70 text-sm mt-3">
                 {t(lang, "description")}
               </p>
-              <p className="text-primary-foreground/60 text-xs mt-1">
+              <p className="text-white/55 text-xs mt-1">
                 {t(lang, "pec")}
               </p>
             </div>
@@ -59,7 +66,7 @@ export default function HomePage() {
             </Link>
             {!user && (
               <Link href="/login">
-                <Button variant="outline" className="gap-2 bg-white/10 border-white/20 text-primary-foreground" data-testid="button-hero-login">
+                <Button variant="outline" className="gap-2 backdrop-blur-sm" data-testid="button-hero-login">
                   {t(lang, "login")}
                 </Button>
               </Link>
