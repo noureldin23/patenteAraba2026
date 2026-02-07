@@ -1,0 +1,120 @@
+Crea un’app web completa per la preparazione alla Patente B italiana, bilingue Italiano / Arabo, pensata soprattutto per utenti arabi. UI moderna, semplice, responsive (mobile-first) e supporto RTL quando la lingua è Arabo.
+
+STACK TECNICO
+- Frontend: React
+- Backend: Node.js + Express
+- Database: SQLite (sviluppo) con schema pronto per Postgres
+- Auth: registrazione/login (JWT o sessioni)
+- Codice chiaro, commentato e organizzato per essere modificabile anche da chi conosce HTML/CSS/JS.
+
+FUNZIONALITÀ
+
+1) HOME
+- Switch lingua IT/AR (RTL in arabo)
+- Descrizione:
+  “Sono Noureldin Khaled, 24 anni, studente alla Milano Bicocca. PEC: nourleidnismail@pec.it”
+- Foto profilo: mostra una foto caricata dall’admin (placeholder se non presente)
+- Griglia capitoli (circa 25) con:
+  - % completamento per capitolo (lezioni viste + quiz svolti)
+  - stato (non iniziato / in corso / completato)
+- Pulsante “Quiz generale” (genera quiz pescando da tutto il database)
+- Pulsanti Login / Registrazione
+- Senza login si possono leggere lezioni e fare quiz, ma progressi/errori si salvano solo con login.
+
+2) CAPITOLI E LEZIONI
+- Pagina capitolo: elenco lezioni o contenuto del capitolo
+- Pagina lezione/capitolo:
+  - se AR: testo principale arabo + versione italiana nella stessa pagina
+  - se IT: testo principale italiano + versione araba nella stessa pagina
+- Pulsante “Avvia quiz del capitolo”
+- Layout moderno, ordinato e leggibile.
+
+3) QUIZ INFINITI + MODALITÀ MULTIPLE
+L’app deve supportare quiz illimitati (ogni avvio genera un set nuovo).
+
+Regole quiz standard:
+- 30 domande
+- 20 minuti
+- una domanda alla volta
+- indicatore progresso (barra o cerchio)
+- finale: punteggio + revisione errori (domanda, risposta data, corretta, spiegazione se presente) + “Rifai quiz” + “Avanti”.
+
+Modalità quiz:
+1. Quiz generale (casuale su tutto il DB)
+2. Quiz capitolo (solo domande del capitolo)
+3. Quiz personalizzato (filtri: capitoli multipli, difficoltà se presente)
+4. Quiz su capitoli scelti dall’utente
+5. Quiz sui miei errori:
+   - pulsante in dashboard “Quiz sui miei errori”
+   - massimo 30 domande SOLO tra quelle sbagliate dall’utente
+   - se meno di 30 errori: usa tutte quelle disponibili
+   - se 0 errori: messaggio “Nessun errore salvato: fai un quiz per iniziare”
+   - tempo 20 minuti
+   - aggiorna lo storico errori dopo il quiz.
+
+4) TRACCIAMENTO PROGRESSI + ERRORI + TEMPO STUDIO
+Per ogni utente autenticato salva:
+- Capitoli/lezioni visitati
+- Quiz svolti: data, modalità, punteggio, tempo impiegato
+- Errori per domanda:
+  - conteggio errori (quante volte sbagliata)
+  - ultimo tentativo
+  - risposta data e risposta corretta
+  - top errori frequenti (es. top 10 domande più sbagliate)
+- Tempo studio:
+  - traccia tempo attivo sul sito (sessioni) e tempo per lezione/quiz
+  - salva ore/minuti totali nel database.
+
+Dashboard utente:
+- progresso generale %
+- capitoli in corso
+- ore di studio sul sito
+- ultimi risultati quiz
+- punti da migliorare (basato sugli errori frequenti)
+- pulsante “Quiz sui miei errori”
+
+Valutazione “Pronto per l’esame”
+- mostra stato: ✅ Consigliato / ⚠️ Quasi pronto / ❌ Non ancora pronto
+- basato su:
+  - media ultimi quiz
+  - numero totale quiz
+  - % errori
+  - errori ripetuti sulle stesse domande
+  - andamento nel tempo
+- output: badge verde/giallo/rosso + spiegazione + suggerimenti automatici (es. “Fai quiz errori”, “Ripassa capitolo X”, “Porta la media sopra 85%”)
+- soglie configurabili da admin senza modificare codice
+- nota fissa: “Valutazione basata sui tuoi dati, non garantisce il superamento dell’esame.”
+
+5) ADMIN DASHBOARD
+Ruolo admin con pannello separato:
+- gestione utenti (visualizza, blocca, elimina)
+- gestione contenuti (CRUD): capitoli, lezioni, domande
+- import contenuti da PDF
+- import contenuti online con revisione:
+  - admin inserisce URL o lista URL
+  - il sistema crea bozze (draft) SOLO se permesso (fonti libere/ufficiali, o salva solo metadati e link)
+  - admin può rivedere e pubblicare
+  - salva sempre la fonte (URL) per ogni contenuto
+  - se scraping completo è complesso: crea pipeline placeholder URL → bozza → revisione → pubblicazione.
+
+6) CONTENUTI DA PDF
+Io fornirò 2 PDF: teoria e domande.
+- pannello admin “Import PDF”
+- estrai e organizza in capitoli
+- collega domande ai capitoli.
+
+7) UI/UX
+- design moderno e professionale
+- mobile-first
+- RTL corretto
+- navigazione semplice
+- componenti React riutilizzabili: Navbar, LanguageSwitch, ChapterCard, QuizEngine, ResultsReview, Dashboard, AdminPanel.
+
+8) OUTPUT
+Genera progetto completo funzionante:
+- frontend + backend + schema DB
+- seed demo per test
+- istruzioni avvio locale e deploy
+
+NOTA
+Versione 1: niente AI “spiega meglio”, niente abbonamenti. Solo studio + quiz + progressi + errori + admin.
