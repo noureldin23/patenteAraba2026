@@ -7,7 +7,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
+  register: (username: string, email: string, password: string, firstName?: string, lastName?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -44,8 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const registerMutation = useMutation({
-    mutationFn: async ({ username, email, password }: { username: string; email: string; password: string }) => {
-      await apiRequest("POST", "/api/auth/register", { username, email, password });
+    mutationFn: async ({ username, email, password, firstName, lastName }: { username: string; email: string; password: string; firstName?: string; lastName?: string }) => {
+      await apiRequest("POST", "/api/auth/register", { username, email, password, firstName, lastName });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
@@ -65,8 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loginMutation.mutateAsync({ username, password });
   };
 
-  const register = async (username: string, email: string, password: string) => {
-    await registerMutation.mutateAsync({ username, email, password });
+  const register = async (username: string, email: string, password: string, firstName?: string, lastName?: string) => {
+    await registerMutation.mutateAsync({ username, email, password, firstName, lastName });
   };
 
   const logout = async () => {

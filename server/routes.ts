@@ -47,7 +47,7 @@ export async function registerRoutes(
 
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const { username, email, password } = req.body;
+      const { username, email, password, firstName, lastName } = req.body;
       if (!username || !email || !password) {
         return res.status(400).json({ message: "Missing fields" });
       }
@@ -61,6 +61,17 @@ export async function registerRoutes(
       }
 
       const user = await storage.createUser({ username, email, password });
+      if (firstName || lastName) {
+        const updated = await storage.updateUserProfile(user.id, {
+          firstName: firstName || "",
+          lastName: lastName || "",
+        });
+        if (updated) {
+          req.session.userId = updated.id;
+          const { password: _, ...safeUser } = updated;
+          return res.json(safeUser);
+        }
+      }
       req.session.userId = user.id;
       const { password: _, ...safeUser } = user;
       res.json(safeUser);

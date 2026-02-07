@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { t } from "@/lib/i18n";
@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Link, useLocation } from "wouter";
-import { UserPlus, Loader2 } from "lucide-react";
+import { UserPlus, Loader2, Camera, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 export default function RegisterPage() {
   const { lang } = useLanguage();
@@ -18,13 +20,60 @@ export default function RegisterPage() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const initials = `${(firstName || "")[0] || ""}${(lastName || "")[0] || ""}`.toUpperCase() || username.slice(0, 2).toUpperCase();
+
+  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoFile(file);
+    const reader = new FileReader();
+    reader.onload = () => setPhotoPreview(reader.result as string);
+    reader.readAsDataURL(file);
+  }
+
+  function removePhoto() {
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await register(username, email, password);
+      await register(username, email, password, firstName, lastName);
+
+      if (photoFile) {
+        try {
+          const formData = new FormData();
+          formData.append("photo", photoFile);
+          const photoRes = await fetch("/api/profile/photo", {
+            method: "POST",
+            body: formData,
+            credentials: "include",
+          });
+          if (!photoRes.ok) {
+            toast({
+              variant: "destructive",
+              title: lang === "ar" ? "خطأ في رفع الصورة" : "Errore nel caricamento foto",
+            });
+          }
+          await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+        } catch {
+          toast({
+            variant: "destructive",
+            title: lang === "ar" ? "خطأ في رفع الصورة" : "Errore nel caricamento foto",
+          });
+        }
+      }
+
       setLocation("/");
     } catch (err: any) {
       toast({
@@ -41,13 +90,68 @@ export default function RegisterPage() {
     <div className="min-h-[80vh] flex items-center justify-center px-4">
       <Card className="w-full max-w-sm p-6">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
-            <UserPlus className="w-6 h-6 text-primary" />
+          <div className="relative inline-block mb-3">
+            <Avatar className="w-20 h-20 border-2" data-testid="avatar-register-preview">
+              {photoPreview ? (
+                <AvatarImage src={photoPreview} alt="Preview" />
+              ) : null}
+              <AvatarFallback className="text-xl bg-primary/10 text-primary">
+                {initials || <UserPlus className="w-8 h-8" />}
+              </AvatarFallback>
+            </Avatar>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              onChange={handlePhotoSelect}
+              data-testid="input-register-photo"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute bottom-0 end-0 w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md transition-transform hover:scale-105"
+              data-testid="button-register-add-photo"
+            >
+              <Camera className="w-3.5 h-3.5" />
+            </button>
+            {photoPreview && (
+              <button
+                type="button"
+                onClick={removePhoto}
+                className="absolute top-0 end-0 w-6 h-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-md"
+                data-testid="button-register-remove-photo"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </div>
           <h1 className="text-xl font-bold">{t(lang, "registerTitle")}</h1>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">{t(lang, "firstName")}</Label>
+              <Input
+                id="firstName"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder={t(lang, "firstName")}
+                data-testid="input-register-first-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="lastName">{t(lang, "lastName")}</Label>
+              <Input
+                id="lastName"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder={t(lang, "lastName")}
+                data-testid="input-register-last-name"
+              />
+            </div>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="username">{t(lang, "username")}</Label>
             <Input

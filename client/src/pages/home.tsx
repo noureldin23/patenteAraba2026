@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Link } from "wouter";
-import { Shuffle, BookOpen, AlertCircle, GraduationCap } from "lucide-react";
+import { Shuffle, BookOpen, AlertCircle, GraduationCap, LogIn } from "lucide-react";
 import { MotivationalBanner } from "@/components/MotivationalBanner";
 import heroBg from "@/assets/images/hero-bg.png";
 import type { Chapter } from "@shared/schema";
@@ -100,9 +100,10 @@ export default function HomePage() {
             </Link>
             {!user && (
               <Link href="/login">
-                <Button variant="outline" className="gap-2 backdrop-blur-sm" data-testid="button-hero-login">
+                <span className="btn-premium-3d" data-testid="button-hero-login">
+                  <LogIn className="w-4 h-4" />
                   {t(lang, "login")}
-                </Button>
+                </span>
               </Link>
             )}
           </div>
