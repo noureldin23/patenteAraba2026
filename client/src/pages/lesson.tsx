@@ -86,28 +86,30 @@ export default function LessonPage() {
 
       <h1 className="text-2xl font-bold">{lessonTitle}</h1>
 
-      <div className="space-y-2">
-        <TextToSpeech text={lesson.contentIt} speechLang="it" label={t(lang, "italianVersion")} />
-        <Card className="p-6">
-          <div className="prose prose-sm dark:prose-invert max-w-none" dir="ltr">
-            {lesson.contentIt.split("\n").map((p, i) => (
-              p.trim() ? <p key={i}>{p}</p> : null
-            ))}
-          </div>
-        </Card>
-      </div>
-
-      {lesson.contentAr && (
+      {lang === "it" ? (
         <div className="space-y-2">
-          <TextToSpeech text={lesson.contentAr} speechLang="ar" label={t(lang, "arabicVersion")} />
+          <TextToSpeech text={lesson.contentIt} speechLang="it" />
           <Card className="p-6">
-            <div className="prose prose-sm dark:prose-invert max-w-none" dir="rtl">
-              {lesson.contentAr.split("\n").map((p, i) => (
+            <div className="prose prose-sm dark:prose-invert max-w-none" dir="ltr">
+              {lesson.contentIt.split("\n").map((p, i) => (
                 p.trim() ? <p key={i}>{p}</p> : null
               ))}
             </div>
           </Card>
         </div>
+      ) : (
+        lesson.contentAr && (
+          <div className="space-y-2">
+            <TextToSpeech text={lesson.contentAr} speechLang="ar" />
+            <Card className="p-6">
+              <div className="prose prose-sm dark:prose-invert max-w-none" dir="rtl">
+                {lesson.contentAr.split("\n").map((p, i) => (
+                  p.trim() ? <p key={i}>{p}</p> : null
+                ))}
+              </div>
+            </Card>
+          </div>
+        )
       )}
 
       {user && (
