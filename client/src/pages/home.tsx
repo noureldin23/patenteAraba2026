@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Link } from "wouter";
 import { Shuffle, BookOpen, AlertCircle, GraduationCap } from "lucide-react";
 import { MotivationalBanner } from "@/components/MotivationalBanner";
@@ -18,6 +19,13 @@ interface ChapterWithMeta extends Chapter {
   progress: number;
 }
 
+function getUserInitials(user: { firstName?: string; lastName?: string; username: string }) {
+  if (user.firstName || user.lastName) {
+    return `${(user.firstName || "")[0] || ""}${(user.lastName || "")[0] || ""}`.toUpperCase();
+  }
+  return user.username.slice(0, 2).toUpperCase();
+}
+
 export default function HomePage() {
   const { lang, isRtl } = useLanguage();
   const { user } = useAuth();
@@ -25,6 +33,8 @@ export default function HomePage() {
   const { data: chapters, isLoading } = useQuery<ChapterWithMeta[]>({
     queryKey: ["/api/chapters"],
   });
+
+  const displayName = user?.firstName || user?.username || "";
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
@@ -38,22 +48,46 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/60 to-black/40" />
         <div className="relative z-10 p-6 sm:p-8">
           <div className="flex items-start gap-4 flex-wrap">
-            <div className="w-16 h-16 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
-              <GraduationCap className="w-8 h-8 text-white" />
-            </div>
+            {user ? (
+              <Avatar className="w-16 h-16 border-2 border-white/30 shrink-0" data-testid="avatar-hero">
+                {user.profileImageUrl && (
+                  <AvatarImage src={user.profileImageUrl} alt={displayName} />
+                )}
+                <AvatarFallback className="text-lg bg-primary text-primary-foreground">
+                  {getUserInitials(user)}
+                </AvatarFallback>
+              </Avatar>
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0">
+                <GraduationCap className="w-8 h-8 text-white" />
+              </div>
+            )}
             <div className="flex-1 min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
-                {t(lang, "welcomeTitle")}
-              </h1>
-              <p className="text-white/85 text-sm sm:text-base mb-1">
-                {t(lang, "welcomeSubtitle")}
-              </p>
-              <p className="text-white/70 text-sm mt-3">
-                {t(lang, "description")}
-              </p>
-              <p className="text-white/55 text-xs mt-1">
-                {t(lang, "pec")}
-              </p>
+              {user ? (
+                <>
+                  <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2" data-testid="text-welcome-greeting">
+                    {t(lang, "welcomeBack")}, {displayName}
+                  </h1>
+                  <p className="text-white/85 text-sm sm:text-base mb-1">
+                    {t(lang, "welcomeSubtitle")}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2">
+                    {t(lang, "welcomeTitle")}
+                  </h1>
+                  <p className="text-white/85 text-sm sm:text-base mb-1">
+                    {t(lang, "welcomeSubtitle")}
+                  </p>
+                  <p className="text-white/70 text-sm mt-3">
+                    {t(lang, "description")}
+                  </p>
+                  <p className="text-white/55 text-xs mt-1">
+                    {t(lang, "pec")}
+                  </p>
+                </>
+              )}
             </div>
           </div>
 

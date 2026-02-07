@@ -311,6 +311,9 @@ export async function registerRoutes(
   app.put("/api/profile", requireAuth, async (req: Request, res: Response) => {
     try {
       const { firstName, lastName, email } = req.body;
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "Invalid email format" });
+      }
       const updated = await storage.updateUserProfile(req.session.userId!, { firstName, lastName, email });
       if (!updated) return res.status(404).json({ message: "User not found" });
       const { password: _, ...safeUser } = updated;

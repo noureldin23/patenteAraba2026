@@ -15,6 +15,7 @@ import LessonPage from "@/pages/lesson";
 import QuizPage from "@/pages/quiz";
 import DashboardPage from "@/pages/dashboard";
 import ChaptersListPage from "@/pages/chapters-list";
+import ProfilePage from "@/pages/profile";
 
 function Router() {
   return (
@@ -29,6 +30,7 @@ function Router() {
       <Route path="/quiz/chapter/:id" component={QuizPage} />
       <Route path="/quiz/errors" component={QuizPage} />
       <Route path="/dashboard" component={DashboardPage} />
+      <Route path="/profile" component={ProfilePage} />
       <Route component={NotFound} />
     </Switch>
   );

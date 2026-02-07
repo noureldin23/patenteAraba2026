@@ -4,13 +4,28 @@ import { useAuth } from "@/contexts/AuthContext";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Car, Home, BookOpen, BarChart3, LogOut, Menu, X } from "lucide-react";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Car, Home, BookOpen, BarChart3, LogOut, Menu, X, User, ChevronDown } from "lucide-react";
 import { useState } from "react";
+
+function getUserInitials(user: { firstName?: string; lastName?: string; username: string }) {
+  if (user.firstName || user.lastName) {
+    return `${(user.firstName || "")[0] || ""}${(user.lastName || "")[0] || ""}`.toUpperCase();
+  }
+  return user.username.slice(0, 2).toUpperCase();
+}
 
 export function Navbar() {
   const { lang, isRtl } = useLanguage();
   const { user, logout } = useAuth();
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
@@ -18,6 +33,8 @@ export function Navbar() {
     { path: "/chapters", label: t(lang, "chapters"), icon: BookOpen },
     ...(user ? [{ path: "/dashboard", label: t(lang, "dashboard"), icon: BarChart3 }] : []),
   ];
+
+  const displayName = user?.firstName || user?.username || "";
 
   return (
     <nav className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b">
@@ -49,10 +66,49 @@ export function Navbar() {
           <div className="flex items-center gap-2">
             <LanguageSwitch />
             {user ? (
-              <Button variant="ghost" size="sm" onClick={logout} data-testid="button-logout" className="gap-2">
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">{t(lang, "logout")}</span>
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="gap-2" data-testid="button-profile-dropdown">
+                    <Avatar className="w-7 h-7">
+                      {user.profileImageUrl && (
+                        <AvatarImage src={user.profileImageUrl} alt={displayName} />
+                      )}
+                      <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                        {getUserInitials(user)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="hidden sm:inline text-sm max-w-[100px] truncate">{displayName}</span>
+                    <ChevronDown className="w-3 h-3 hidden sm:block" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align={isRtl ? "start" : "end"} className="w-48">
+                  <DropdownMenuItem
+                    onClick={() => setLocation("/dashboard")}
+                    className="gap-2 cursor-pointer"
+                    data-testid="menu-dashboard"
+                  >
+                    <BarChart3 className="w-4 h-4" />
+                    {t(lang, "dashboard")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setLocation("/profile")}
+                    className="gap-2 cursor-pointer"
+                    data-testid="menu-profile"
+                  >
+                    <User className="w-4 h-4" />
+                    {t(lang, "profile")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={logout}
+                    className="gap-2 cursor-pointer text-destructive"
+                    data-testid="menu-logout"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    {t(lang, "logout")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
               <div className="hidden sm:flex items-center gap-2">
                 <Link href="/login">
@@ -90,6 +146,14 @@ export function Navbar() {
               </Button>
             </Link>
           ))}
+          {user && (
+            <Link href="/profile" onClick={() => setMobileOpen(false)}>
+              <Button variant="ghost" size="sm" className="w-full justify-start gap-2">
+                <User className="w-4 h-4" />
+                {t(lang, "profile")}
+              </Button>
+            </Link>
+          )}
           {!user && (
             <>
               <Link href="/login" onClick={() => setMobileOpen(false)}>
