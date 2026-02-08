@@ -1,16 +1,17 @@
 import { db } from "./db";
-import { eq, sql, desc, and, inArray } from "drizzle-orm";
+import { eq, sql, desc, and, inArray, asc, ne } from "drizzle-orm";
 import {
   users, chapters, lessons, questions,
-  quizResults, quizAnswers, userLessonProgress,
+  quizResults, quizAnswers, userLessonProgress, siteSettings,
   type User, type InsertUser, type Chapter, type Lesson,
-  type Question, type QuizResult, type QuizAnswer,
+  type Question, type QuizResult, type QuizAnswer, type SiteSetting,
 } from "@shared/schema";
 import bcrypt from "bcryptjs";
 
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; profileImageUrl?: string | null }): Promise<User | undefined>;
   updateUserPassword(id: number, hashedPassword: string): Promise<void>;
@@ -33,6 +34,25 @@ export interface IStorage {
   getCompletedLessonsForChapter(userId: number, chapterId: number): Promise<number[]>;
   getUserProgress(userId: number): Promise<{ chaptersStarted: number; lessonsVisited: number; totalQuizzes: number; avgScore: number; totalTime: number }>;
   getChapterProgress(userId: number, chapterId: number): Promise<number>;
+  getAllUsers(): Promise<User[]>;
+  blockUser(id: number, blocked: boolean): Promise<User | undefined>;
+  deleteUser(id: number): Promise<void>;
+  updateUserRole(id: number, role: string): Promise<User | undefined>;
+  createChapter(data: Partial<Chapter>): Promise<Chapter>;
+  updateChapter(id: number, data: Partial<Chapter>): Promise<Chapter | undefined>;
+  deleteChapter(id: number): Promise<void>;
+  createLesson(data: Partial<Lesson>): Promise<Lesson>;
+  updateLesson(id: number, data: Partial<Lesson>): Promise<Lesson | undefined>;
+  deleteLesson(id: number): Promise<void>;
+  getAllQuestions(): Promise<Question[]>;
+  createQuestion(data: Partial<Question>): Promise<Question>;
+  updateQuestion(id: number, data: Partial<Question>): Promise<Question | undefined>;
+  deleteQuestion(id: number): Promise<void>;
+  getSetting(key: string): Promise<string | undefined>;
+  setSetting(key: string, value: string): Promise<void>;
+  getAllSettings(): Promise<SiteSetting[]>;
+  getGlobalStats(): Promise<any>;
+  getMostWrongQuestions(limit?: number): Promise<any[]>;
   seedDatabase(): Promise<void>;
 }
 
@@ -96,20 +116,20 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getQuestionsByChapter(chapterId: number): Promise<Question[]> {
-    return db.select().from(questions).where(eq(questions.chapterId, chapterId));
+    return db.select().from(questions).where(and(eq(questions.chapterId, chapterId), eq(questions.published, true)));
   }
 
   async getRandomQuestions(limit: number): Promise<Question[]> {
-    return db.select().from(questions).orderBy(sql`RANDOM()`).limit(limit);
+    return db.select().from(questions).where(eq(questions.published, true)).orderBy(sql`RANDOM()`).limit(limit);
   }
 
   async getQuestionsByIds(ids: number[]): Promise<Question[]> {
     if (ids.length === 0) return [];
-    return db.select().from(questions).where(inArray(questions.id, ids));
+    return db.select().from(questions).where(and(inArray(questions.id, ids), eq(questions.published, true)));
   }
 
   async getQuestionsCount(chapterId: number): Promise<number> {
-    const result = await db.select({ count: sql<number>`count(*)::int` }).from(questions).where(eq(questions.chapterId, chapterId));
+    const result = await db.select({ count: sql<number>`count(*)::int` }).from(questions).where(and(eq(questions.chapterId, chapterId), eq(questions.published, true)));
     return result[0]?.count ?? 0;
   }
 
@@ -235,7 +255,183 @@ export class DatabaseStorage implements IStorage {
     return Math.round((completed / total) * 100);
   }
 
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async blockUser(id: number, blocked: boolean): Promise<User | undefined> {
+    const result = await db.update(users).set({ isBlocked: blocked }).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(quizAnswers).where(
+      inArray(quizAnswers.quizResultId,
+        db.select({ id: quizResults.id }).from(quizResults).where(eq(quizResults.userId, id))
+      )
+    );
+    await db.delete(quizResults).where(eq(quizResults.userId, id));
+    await db.delete(userLessonProgress).where(eq(userLessonProgress.userId, id));
+    await db.delete(users).where(eq(users.id, id));
+  }
+
+  async updateUserRole(id: number, role: string): Promise<User | undefined> {
+    const result = await db.update(users).set({ role }).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async createChapter(data: Partial<Chapter>): Promise<Chapter> {
+    const result = await db.insert(chapters).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateChapter(id: number, data: Partial<Chapter>): Promise<Chapter | undefined> {
+    const { id: _, ...updates } = data as any;
+    const result = await db.update(chapters).set(updates).where(eq(chapters.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteChapter(id: number): Promise<void> {
+    const chapterLessons = await db.select({ id: lessons.id }).from(lessons).where(eq(lessons.chapterId, id));
+    const lessonIds = chapterLessons.map(l => l.id);
+    if (lessonIds.length > 0) {
+      await db.delete(userLessonProgress).where(inArray(userLessonProgress.lessonId, lessonIds));
+    }
+    await db.delete(lessons).where(eq(lessons.chapterId, id));
+    const chapterQuestions = await db.select({ id: questions.id }).from(questions).where(eq(questions.chapterId, id));
+    const questionIds = chapterQuestions.map(q => q.id);
+    if (questionIds.length > 0) {
+      await db.delete(quizAnswers).where(inArray(quizAnswers.questionId, questionIds));
+    }
+    await db.delete(questions).where(eq(questions.chapterId, id));
+    await db.delete(chapters).where(eq(chapters.id, id));
+  }
+
+  async createLesson(data: Partial<Lesson>): Promise<Lesson> {
+    const result = await db.insert(lessons).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateLesson(id: number, data: Partial<Lesson>): Promise<Lesson | undefined> {
+    const { id: _, ...updates } = data as any;
+    const result = await db.update(lessons).set(updates).where(eq(lessons.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteLesson(id: number): Promise<void> {
+    await db.delete(userLessonProgress).where(eq(userLessonProgress.lessonId, id));
+    await db.delete(lessons).where(eq(lessons.id, id));
+  }
+
+  async getAllQuestions(): Promise<Question[]> {
+    return db.select().from(questions).orderBy(questions.chapterId, questions.id);
+  }
+
+  async createQuestion(data: Partial<Question>): Promise<Question> {
+    const result = await db.insert(questions).values(data as any).returning();
+    return result[0];
+  }
+
+  async updateQuestion(id: number, data: Partial<Question>): Promise<Question | undefined> {
+    const { id: _, ...updates } = data as any;
+    const result = await db.update(questions).set(updates).where(eq(questions.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteQuestion(id: number): Promise<void> {
+    await db.delete(quizAnswers).where(eq(quizAnswers.questionId, id));
+    await db.delete(questions).where(eq(questions.id, id));
+  }
+
+  async getSetting(key: string): Promise<string | undefined> {
+    const result = await db.select().from(siteSettings).where(eq(siteSettings.key, key)).limit(1);
+    return result[0]?.value;
+  }
+
+  async setSetting(key: string, value: string): Promise<void> {
+    const existing = await db.select().from(siteSettings).where(eq(siteSettings.key, key)).limit(1);
+    if (existing.length === 0) {
+      await db.insert(siteSettings).values({ key, value });
+    } else {
+      await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key));
+    }
+  }
+
+  async getAllSettings(): Promise<SiteSetting[]> {
+    return db.select().from(siteSettings).orderBy(siteSettings.key);
+  }
+
+  async getGlobalStats(): Promise<any> {
+    const totalUsers = await db.select({ count: sql<number>`count(*)::int` }).from(users).where(ne(users.role, "admin"));
+    const totalQuizzes = await db.select({ count: sql<number>`count(*)::int` }).from(quizResults);
+    const totalChapters = await db.select({ count: sql<number>`count(*)::int` }).from(chapters);
+    const totalLessons = await db.select({ count: sql<number>`count(*)::int` }).from(lessons);
+    const totalQuestions = await db.select({ count: sql<number>`count(*)::int` }).from(questions);
+    const avgScore = await db.execute(sql`
+      SELECT COALESCE(AVG(score * 100.0 / NULLIF(total, 0)), 0)::int as avg FROM quiz_results
+    `);
+
+    return {
+      totalUsers: totalUsers[0]?.count ?? 0,
+      totalQuizzes: totalQuizzes[0]?.count ?? 0,
+      totalChapters: totalChapters[0]?.count ?? 0,
+      totalLessons: totalLessons[0]?.count ?? 0,
+      totalQuestions: totalQuestions[0]?.count ?? 0,
+      averageScore: (avgScore.rows[0] as any)?.avg ?? 0,
+    };
+  }
+
+  async getMostWrongQuestions(limit = 20): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT qa.question_id as "questionId", q.text_it as "textIt", q.text_ar as "textAr",
+             q.chapter_id as "chapterId", q.is_true as "isTrue",
+             COUNT(*)::int as "errorCount",
+             (COUNT(*)::float / NULLIF((SELECT COUNT(*) FROM quiz_answers WHERE question_id = qa.question_id), 0) * 100)::int as "errorRate"
+      FROM quiz_answers qa
+      JOIN questions q ON qa.question_id = q.id
+      WHERE qa.is_correct = false
+      GROUP BY qa.question_id, q.text_it, q.text_ar, q.chapter_id, q.is_true
+      ORDER BY "errorCount" DESC
+      LIMIT ${limit}
+    `);
+    return result.rows as any[];
+  }
+
   async seedDatabase(): Promise<void> {
+    const existingAdmin = await this.getUserByEmail("khonourkho@gmail.com");
+    if (!existingAdmin) {
+      const hashedPassword = await bcrypt.hash("Yasmeeen3005@", 10);
+      await db.insert(users).values({
+        username: "admin",
+        email: "khonourkho@gmail.com",
+        password: hashedPassword,
+        firstName: "Admin",
+        lastName: "",
+        role: "admin",
+      });
+    } else if (existingAdmin.role !== "admin") {
+      await db.update(users).set({ role: "admin" }).where(eq(users.id, existingAdmin.id));
+    }
+
+    const defaultSettings = [
+      { key: "exam_pass_threshold", value: "87" },
+      { key: "exam_min_quizzes", value: "10" },
+      { key: "exam_min_avg_score", value: "85" },
+      { key: "home_message_it", value: "" },
+      { key: "home_message_ar", value: "" },
+      { key: "footer_copyright_it", value: "Tutti i diritti riservati" },
+      { key: "footer_copyright_ar", value: "جميع الحقوق محفوظة" },
+      { key: "feature_tts_enabled", value: "true" },
+      { key: "feature_quiz_enabled", value: "true" },
+      { key: "feature_dashboard_enabled", value: "true" },
+    ];
+    for (const s of defaultSettings) {
+      const existing = await this.getSetting(s.key);
+      if (existing === undefined) {
+        await this.setSetting(s.key, s.value);
+      }
+    }
+
     const existingChapters = await db.select().from(chapters).limit(1);
     if (existingChapters.length > 0) return;
 
@@ -302,47 +498,15 @@ export class DatabaseStorage implements IStorage {
       { chapterId: chapterMap.get(1)!, textIt: "Tutti i veicoli a motore con tre ruote sono dei motocicli", textAr: "جميع المركبات ذات المحرك وثلاث عجلات هي دراجات نارية", isTrue: false, blockCode: "11030" },
       { chapterId: chapterMap.get(1)!, textIt: "L'autovettura è un veicolo a motore con quattro ruote, destinato al trasporto di massimo nove persone, compreso il conducente", textAr: "السيارة هي مركبة ذات محرك وأربع عجلات، مخصصة لنقل تسعة أشخاص كحد أقصى بما في ذلك السائق", isTrue: true, blockCode: "11032" },
       { chapterId: chapterMap.get(1)!, textIt: "L'autovettura può avere, al massimo, cinque posti", textAr: "يمكن أن تحتوي السيارة على خمسة مقاعد كحد أقصى", isTrue: false, blockCode: "11032" },
-      { chapterId: chapterMap.get(1)!, textIt: "Gli autoveicoli sono veicoli a motore con almeno quattro ruote, esclusi i quadricicli", textAr: "المركبات الآلية هي مركبات ذات محرك بأربع عجلات على الأقل، باستثناء رباعيات العجلات", isTrue: true, blockCode: "11031" },
       { chapterId: chapterMap.get(1)!, textIt: "La strada può essere suddivisa in carreggiate", textAr: "يمكن تقسيم الطريق إلى مسارات مرورية", isTrue: true, blockCode: "11012" },
-      { chapterId: chapterMap.get(1)!, textIt: "La strada è aperta alla circolazione dei pedoni, degli animali e dei veicoli", textAr: "الطريق مفتوح لحركة المشاة والحيوانات والمركبات", isTrue: true, blockCode: "11012" },
-      { chapterId: chapterMap.get(1)!, textIt: "La strada non comprende i marciapiedi", textAr: "الطريق لا يشمل الأرصفة", isTrue: false, blockCode: "11012" },
-      { chapterId: chapterMap.get(1)!, textIt: "La carreggiata è la parte della strada destinata normalmente alla circolazione dei veicoli", textAr: "الطريق المسلوك هو الجزء من الطريق المخصص عادة لحركة المركبات", isTrue: true, blockCode: "11014" },
-      { chapterId: chapterMap.get(1)!, textIt: "La carreggiata è destinata alla sosta degli autocarri", textAr: "الطريق المسلوك مخصص لوقوف الشاحنات", isTrue: false, blockCode: "11014" },
-      { chapterId: chapterMap.get(1)!, textIt: "L'autostrada non ha incroci a raso che l'attraversano", textAr: "الطريق السريع لا يحتوي على تقاطعات مستوية تقطعه", isTrue: true, blockCode: "11013" },
-      { chapterId: chapterMap.get(1)!, textIt: "Nelle autostrade possono circolare tutti i tipi di motocicli", textAr: "يمكن لجميع أنواع الدراجات النارية التنقل على الطرق السريعة", isTrue: false, blockCode: "11013" },
-      { chapterId: chapterMap.get(1)!, textIt: "La corsia è una parte della carreggiata che consente la circolazione di una sola fila di veicoli", textAr: "الحارة هي جزء من الطريق المسلوك يسمح بمرور صف واحد من المركبات", isTrue: true, blockCode: "11016" },
-
-      { chapterId: chapterMap.get(2)!, textIt: "I segnali di pericolo hanno generalmente forma triangolare con vertice in alto", textAr: "إشارات الخطر عادة ما تكون مثلثة الشكل مع رأس في الأعلى", isTrue: true, blockCode: "segnali_pericolo" },
-      { chapterId: chapterMap.get(2)!, textIt: "I segnali di pericolo sono posti 150 metri prima del pericolo", textAr: "توضع إشارات الخطر على بعد 150 مترًا قبل الخطر", isTrue: true, blockCode: "segnali_pericolo" },
-      { chapterId: chapterMap.get(2)!, textIt: "Il segnale di dosso indica una strada deformata", textAr: "إشارة المرتفع تشير إلى طريق مشوه", isTrue: false, blockCode: "segnali_pericolo" },
-      { chapterId: chapterMap.get(2)!, textIt: "In presenza del segnale di dosso è vietato il sorpasso sul tratto in salita", textAr: "في وجود إشارة المرتفع، يُحظر التجاوز في الجزء الصاعد", isTrue: true, blockCode: "segnali_pericolo" },
-
-      { chapterId: chapterMap.get(5)!, textIt: "Il segnale di dare precedenza obbliga a rallentare e a fermarsi se necessario", textAr: "إشارة إعطاء الأولوية تلزم بالتباطؤ والتوقف إذا لزم الأمر", isTrue: true, blockCode: "precedenza" },
-      { chapterId: chapterMap.get(5)!, textIt: "Il segnale di stop obbliga a fermarsi e a dare la precedenza", textAr: "إشارة قف تلزم بالتوقف وإعطاء الأولوية", isTrue: true, blockCode: "precedenza" },
-      { chapterId: chapterMap.get(5)!, textIt: "Il segnale di dare precedenza è a forma triangolare con vertice in basso", textAr: "إشارة إعطاء الأولوية هي مثلثة الشكل مع رأس في الأسفل", isTrue: true, blockCode: "precedenza" },
-
-      { chapterId: chapterMap.get(3)!, textIt: "Il segnale di divieto di sorpasso vieta di superare qualsiasi veicolo", textAr: "إشارة حظر التجاوز تمنع تجاوز أي مركبة", isTrue: false, blockCode: "divieto", explanationIt: "Si possono superare veicoli a due ruote non a motore, veicoli a trazione animale, e veicoli fermi", explanationAr: "يمكن تجاوز المركبات ذات العجلتين بدون محرك، والمركبات التي تجرها الحيوانات، والمركبات المتوقفة" },
-      { chapterId: chapterMap.get(3)!, textIt: "Il segnale di senso vietato indica che non è consentito proseguire dritto", textAr: "إشارة الطريق الممنوع تشير إلى أنه لا يُسمح بالاستمرار مباشرة", isTrue: true, blockCode: "divieto" },
-      { chapterId: chapterMap.get(3)!, textIt: "Il segnale di divieto di transito vieta la circolazione in entrambi i sensi", textAr: "إشارة حظر المرور تمنع المرور في كلا الاتجاهين", isTrue: true, blockCode: "divieto" },
-
-      { chapterId: chapterMap.get(11)!, textIt: "In caso di pioggia bisogna aumentare la distanza di sicurezza", textAr: "في حالة المطر يجب زيادة مسافة الأمان", isTrue: true, blockCode: "velocita" },
-      { chapterId: chapterMap.get(11)!, textIt: "La velocità deve essere regolata in relazione alle condizioni della strada", textAr: "يجب تنظيم السرعة وفقًا لأحوال الطريق", isTrue: true, blockCode: "velocita" },
-      { chapterId: chapterMap.get(11)!, textIt: "È sempre possibile viaggiare alla velocità massima consentita", textAr: "من الممكن دائمًا السير بالسرعة القصوى المسموح بها", isTrue: false, blockCode: "velocita" },
-      { chapterId: chapterMap.get(11)!, textIt: "Il limite di velocità nei centri abitati è di 50 km/h", textAr: "حد السرعة في المراكز الحضرية هو 50 كم/ساعة", isTrue: true, blockCode: "limiti" },
-      { chapterId: chapterMap.get(11)!, textIt: "Il limite di velocità sulle autostrade è di 130 km/h per le autovetture", textAr: "حد السرعة على الطرق السريعة هو 130 كم/ساعة للسيارات", isTrue: true, blockCode: "limiti" },
-      { chapterId: chapterMap.get(11)!, textIt: "Sulle strade extraurbane secondarie il limite massimo di velocità è di 90 km/h", textAr: "على الطرق الثانوية خارج المدن، الحد الأقصى للسرعة هو 90 كم/ساعة", isTrue: true, blockCode: "limiti" },
-
-      { chapterId: chapterMap.get(21)!, textIt: "La stanchezza può essere causa di incidenti stradali", textAr: "يمكن أن يكون التعب سببًا لحوادث المرور", isTrue: true, blockCode: "incidenti" },
-      { chapterId: chapterMap.get(21)!, textIt: "L'uso del telefono cellulare alla guida aumenta il rischio di incidenti", textAr: "استخدام الهاتف المحمول أثناء القيادة يزيد من خطر الحوادث", isTrue: true, blockCode: "incidenti" },
-      { chapterId: chapterMap.get(21)!, textIt: "L'alcool non influisce sulla capacità di guida", textAr: "الكحول لا يؤثر على القدرة على القيادة", isTrue: false, blockCode: "incidenti" },
-      { chapterId: chapterMap.get(21)!, textIt: "Il mancato rispetto della distanza di sicurezza è causa di tamponamento", textAr: "عدم الالتزام بمسافة الأمان يسبب الاصطدام من الخلف", isTrue: true, blockCode: "incidenti" },
+      { chapterId: chapterMap.get(1)!, textIt: "La carreggiata è una parte della strada destinata ai pedoni", textAr: "الطريق المسلوك هو جزء من الطريق مخصص للمشاة", isTrue: false, blockCode: "11012" },
+      { chapterId: chapterMap.get(1)!, textIt: "La corsia di emergenza non fa parte della carreggiata", textAr: "حارة الطوارئ ليست جزءًا من الطريق المسلوك", isTrue: true, blockCode: "11012" },
+      { chapterId: chapterMap.get(2)!, textIt: "I segnali di pericolo hanno in genere forma triangolare", textAr: "إشارات الخطر عادة ما تكون مثلثة الشكل", isTrue: true, blockCode: "21001" },
+      { chapterId: chapterMap.get(2)!, textIt: "I segnali di pericolo sono posti 150 metri prima del pericolo", textAr: "إشارات الخطر توضع على بعد 150 مترًا قبل الخطر", isTrue: true, blockCode: "21001" },
+      { chapterId: chapterMap.get(2)!, textIt: "I segnali di pericolo sono a forma circolare", textAr: "إشارات الخطر ذات شكل دائري", isTrue: false, blockCode: "21001" },
     ];
 
-    await db.insert(questions).values(questionsData.map(q => ({
-      ...q,
-      explanationIt: (q as any).explanationIt || "",
-      explanationAr: (q as any).explanationAr || "",
-    })));
+    await db.insert(questions).values(questionsData);
   }
 }
 

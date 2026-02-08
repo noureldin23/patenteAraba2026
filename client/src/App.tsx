@@ -18,6 +18,7 @@ import DashboardPage from "@/pages/dashboard";
 import ChaptersListPage from "@/pages/chapters-list";
 import ProfilePage from "@/pages/profile";
 import { PrivacyPage, TermsPage, CookiePage } from "@/pages/legal";
+import AdminPage from "@/pages/admin";
 
 function Router() {
   return (
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/privacy" component={PrivacyPage} />
       <Route path="/terms" component={TermsPage} />
       <Route path="/cookie" component={CookiePage} />
+      <Route path="/admin" component={AdminPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Car, Home, BookOpen, BarChart3, LogOut, Menu, X, User, ChevronDown } from "lucide-react";
+import { Car, Home, BookOpen, BarChart3, LogOut, Menu, X, User, ChevronDown, Shield } from "lucide-react";
 import { useState } from "react";
 
 function getUserInitials(user: { firstName?: string; lastName?: string; username: string }) {
@@ -98,6 +98,16 @@ export function Navbar() {
                     <User className="w-4 h-4" />
                     {t(lang, "profile")}
                   </DropdownMenuItem>
+                  {user.role === "admin" && (
+                    <DropdownMenuItem
+                      onClick={() => setLocation("/admin")}
+                      className="gap-2 cursor-pointer"
+                      data-testid="menu-admin"
+                    >
+                      <Shield className="w-4 h-4" />
+                      Pannello Admin
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={logout}

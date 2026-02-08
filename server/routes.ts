@@ -92,7 +92,10 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Missing fields" });
       }
 
-      const user = await storage.getUserByUsername(username);
+      let user = await storage.getUserByUsername(username);
+      if (!user) {
+        user = await storage.getUserByEmail(username);
+      }
       if (!user) {
         return res.status(401).json({ message: "Invalid credentials" });
       }
@@ -100,6 +103,10 @@ export async function registerRoutes(
       const valid = await bcrypt.compare(password, user.password);
       if (!valid) {
         return res.status(401).json({ message: "Invalid credentials" });
+      }
+
+      if (user.isBlocked) {
+        return res.status(403).json({ message: "Account bloccato" });
       }
 
       req.session.userId = user.id;
@@ -131,8 +138,9 @@ export async function registerRoutes(
   app.get("/api/chapters", async (req: Request, res: Response) => {
     try {
       const allChapters = await storage.getAllChapters();
+      const publishedChapters = allChapters.filter(ch => ch.published);
       const result = await Promise.all(
-        allChapters.map(async (ch) => {
+        publishedChapters.map(async (ch) => {
           const qCount = await storage.getQuestionsCount(ch.id);
           let progress = 0;
           if (req.session.userId) {
@@ -151,10 +159,10 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id);
       const chapter = await storage.getChapter(id);
-      if (!chapter) {
+      if (!chapter || !chapter.published) {
         return res.status(404).json({ message: "Chapter not found" });
       }
-      const chapterLessons = await storage.getLessonsByChapter(id);
+      const chapterLessons = (await storage.getLessonsByChapter(id)).filter(l => l.published);
       const questionsCount = await storage.getQuestionsCount(id);
       let completedLessonIds: number[] = [];
       if (req.session.userId) {
@@ -170,10 +178,13 @@ export async function registerRoutes(
     try {
       const id = parseInt(req.params.id);
       const lesson = await storage.getLesson(id);
-      if (!lesson) {
+      if (!lesson || !lesson.published) {
         return res.status(404).json({ message: "Lesson not found" });
       }
       const chapter = await storage.getChapter(lesson.chapterId);
+      if (!chapter || !chapter.published) {
+        return res.status(404).json({ message: "Lesson not found" });
+      }
       res.json({ lesson, chapter });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
@@ -400,6 +411,19 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/settings/public", async (_req: Request, res: Response) => {
+    try {
+      const allSettings = await storage.getAllSettings();
+      const settingsMap: Record<string, string> = {};
+      for (const s of allSettings) {
+        settingsMap[s.key] = s.value;
+      }
+      res.json(settingsMap);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   app.put("/api/profile/password", requireAuth, async (req: Request, res: Response) => {
     try {
       const { currentPassword, newPassword } = req.body;
@@ -416,6 +440,228 @@ export async function registerRoutes(
       if (!valid) return res.status(401).json({ message: "Current password is incorrect" });
       const hashed = await bcrypt.hash(newPassword, 10);
       await storage.updateUserPassword(req.session.userId!, hashed);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  async function requireAdmin(req: Request, res: Response, next: Function) {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    const user = await storage.getUser(req.session.userId);
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    next();
+  }
+
+  app.get("/api/admin/stats", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const stats = await storage.getGlobalStats();
+      res.json(stats);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/most-wrong", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      const result = await storage.getMostWrongQuestions(limit);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/users", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      res.json(allUsers.map(u => { const { password: _, ...safe } = u; return safe; }));
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/users/:id/block", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { blocked } = req.body;
+      const updated = await storage.blockUser(id, blocked);
+      if (!updated) return res.status(404).json({ message: "User not found" });
+      const { password: _, ...safe } = updated;
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const user = await storage.getUser(id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      if (user.role === "admin") return res.status(400).json({ message: "Cannot delete admin" });
+      await storage.deleteUser(id);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/chapters", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const allChapters = await storage.getAllChapters();
+      res.json(allChapters);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/chapters", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const chapter = await storage.createChapter(req.body);
+      res.json(chapter);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/chapters/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateChapter(id, req.body);
+      if (!updated) return res.status(404).json({ message: "Chapter not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/chapters/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteChapter(id);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/lessons", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const chapterId = req.query.chapterId ? parseInt(req.query.chapterId as string) : undefined;
+      if (chapterId) {
+        const chapterLessons = await storage.getLessonsByChapter(chapterId);
+        return res.json(chapterLessons);
+      }
+      const allChapters = await storage.getAllChapters();
+      const allLessons: any[] = [];
+      for (const ch of allChapters) {
+        const ls = await storage.getLessonsByChapter(ch.id);
+        allLessons.push(...ls);
+      }
+      res.json(allLessons);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/lessons", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const lesson = await storage.createLesson(req.body);
+      res.json(lesson);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/lessons/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateLesson(id, req.body);
+      if (!updated) return res.status(404).json({ message: "Lesson not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/lessons/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteLesson(id);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/questions", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const chapterId = req.query.chapterId ? parseInt(req.query.chapterId as string) : undefined;
+      if (chapterId) {
+        const result = await storage.getQuestionsByChapter(chapterId);
+        return res.json(result);
+      }
+      const allQuestions = await storage.getAllQuestions();
+      res.json(allQuestions);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/questions", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const question = await storage.createQuestion(req.body);
+      res.json(question);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/questions/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateQuestion(id, req.body);
+      if (!updated) return res.status(404).json({ message: "Question not found" });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/questions/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteQuestion(id);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/settings", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const allSettings = await storage.getAllSettings();
+      const settingsMap: Record<string, string> = {};
+      for (const s of allSettings) {
+        settingsMap[s.key] = s.value;
+      }
+      res.json(settingsMap);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/settings", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const settings = req.body as Record<string, string>;
+      for (const [key, value] of Object.entries(settings)) {
+        await storage.setSetting(key, value);
+      }
       res.json({ ok: true });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
