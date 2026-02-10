@@ -13,6 +13,36 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { TextToSpeech } from "@/components/TextToSpeech";
 
+const IMG_REGEX = /\[IMG:(.*?)\]/;
+
+function renderContentWithImages(content: string, dir: "ltr" | "rtl") {
+  const lines = content.split("\n");
+  return (
+    <div className="prose prose-sm dark:prose-invert max-w-none" dir={dir}>
+      {lines.map((line, i) => {
+        const imgMatch = line.trim().match(IMG_REGEX);
+        if (imgMatch) {
+          return (
+            <div key={i} className="my-4 rounded-md overflow-hidden">
+              <img
+                src={imgMatch[1]}
+                alt=""
+                className="w-full rounded-md"
+                data-testid={`img-lesson-${i}`}
+              />
+            </div>
+          );
+        }
+        return line.trim() ? <p key={i}>{line}</p> : null;
+      })}
+    </div>
+  );
+}
+
+function getTextOnly(content: string): string {
+  return content.split("\n").filter(line => !IMG_REGEX.test(line.trim())).join("\n");
+}
+
 interface LessonData {
   lesson: Lesson;
   chapter: Chapter;
@@ -88,25 +118,17 @@ export default function LessonPage() {
 
       {lang === "it" ? (
         <div className="space-y-2">
-          <TextToSpeech text={lesson.contentIt} speechLang="it" />
+          <TextToSpeech text={getTextOnly(lesson.contentIt)} speechLang="it" />
           <Card className="p-6">
-            <div className="prose prose-sm dark:prose-invert max-w-none" dir="ltr">
-              {lesson.contentIt.split("\n").map((p, i) => (
-                p.trim() ? <p key={i}>{p}</p> : null
-              ))}
-            </div>
+            {renderContentWithImages(lesson.contentIt, "ltr")}
           </Card>
         </div>
       ) : (
         lesson.contentAr && (
           <div className="space-y-2">
-            <TextToSpeech text={lesson.contentAr} speechLang="ar" />
+            <TextToSpeech text={getTextOnly(lesson.contentAr)} speechLang="ar" />
             <Card className="p-6">
-              <div className="prose prose-sm dark:prose-invert max-w-none" dir="rtl">
-                {lesson.contentAr.split("\n").map((p, i) => (
-                  p.trim() ? <p key={i}>{p}</p> : null
-                ))}
-              </div>
+              {renderContentWithImages(lesson.contentAr, "rtl")}
             </Card>
           </div>
         )
