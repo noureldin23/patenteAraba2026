@@ -124,14 +124,24 @@ export default function LessonPage() {
           </Card>
         </div>
       ) : (
-        lesson.contentAr && (
+        <div className="space-y-4">
           <div className="space-y-2">
-            <TextToSpeech text={getTextOnly(lesson.contentAr)} speechLang="ar" />
+            <h2 className="text-lg font-semibold text-muted-foreground" dir="ltr">Italiano</h2>
+            <TextToSpeech text={getTextOnly(lesson.contentIt)} speechLang="it" />
             <Card className="p-6">
-              {renderContentWithImages(lesson.contentAr, "rtl")}
+              {renderContentWithImages(lesson.contentIt, "ltr")}
             </Card>
           </div>
-        )
+          {lesson.contentAr && (
+            <div className="space-y-2">
+              <h2 className="text-lg font-semibold text-muted-foreground" dir="rtl">عربي</h2>
+              <TextToSpeech text={getTextOnly(lesson.contentAr)} speechLang="ar" />
+              <Card className="p-6">
+                {renderContentWithImages(lesson.contentAr, "rtl")}
+              </Card>
+            </div>
+          )}
+        </div>
       )}
 
       {user && (
