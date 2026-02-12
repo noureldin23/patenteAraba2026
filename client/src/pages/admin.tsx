@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Users, BookOpen, GraduationCap, HelpCircle, BarChart3, Settings, Plus, Pencil, Trash2, Shield, Ban, FileText, Loader2, Upload, X, Image, Video } from "lucide-react";
+import { Users, BookOpen, GraduationCap, HelpCircle, BarChart3, Settings, Plus, Pencil, Trash2, Shield, Ban, FileText, Loader2, Upload, X, Image, Video, Key, UserPlus, Palette, RotateCcw } from "lucide-react";
 
 interface AdminStats {
   totalUsers: number;
@@ -721,7 +721,16 @@ function QuestionsTab() {
 
 function UsersTab() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editForm, setEditForm] = useState({ username: "", email: "", firstName: "", lastName: "", role: "user" });
+  const [createForm, setCreateForm] = useState({ username: "", email: "", password: "", firstName: "", lastName: "", role: "user" });
+  const [newPassword, setNewPassword] = useState("");
+  const { toast } = useToast();
   const { data: users = [], isLoading } = useQuery<User[]>({ queryKey: ["/api/admin/users"] });
+  const { data: resetRequests = [] } = useQuery<any[]>({ queryKey: ["/api/admin/reset-requests"] });
 
   const blockMutation = useMutation({
     mutationFn: ({ id, blocked }: { id: number; blocked: boolean }) => apiRequest("PUT", `/api/admin/users/${id}/block`, { blocked }),
@@ -733,11 +742,87 @@ function UsersTab() {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] }); queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] }); setDeleteId(null); },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: typeof editForm }) => apiRequest("PUT", `/api/admin/users/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      setEditDialogOpen(false);
+      setEditingUser(null);
+      toast({ title: "Utente aggiornato" });
+    },
+    onError: (err: any) => { toast({ title: err.message || "Errore", variant: "destructive" }); },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: typeof createForm) => apiRequest("POST", "/api/admin/users", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/stats"] });
+      setCreateDialogOpen(false);
+      setCreateForm({ username: "", email: "", password: "", firstName: "", lastName: "", role: "user" });
+      toast({ title: "Utente creato" });
+    },
+    onError: (err: any) => { toast({ title: err.message || "Errore", variant: "destructive" }); },
+  });
+
+  const passwordMutation = useMutation({
+    mutationFn: ({ id, newPassword }: { id: number; newPassword: string }) => apiRequest("PUT", `/api/admin/users/${id}/password`, { newPassword }),
+    onSuccess: () => {
+      setPasswordDialogOpen(false);
+      setEditingUser(null);
+      setNewPassword("");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reset-requests"] });
+      toast({ title: "Password aggiornata" });
+    },
+    onError: (err: any) => { toast({ title: err.message || "Errore", variant: "destructive" }); },
+  });
+
+  const openEdit = (u: User) => {
+    setEditingUser(u);
+    setEditForm({ username: u.username, email: u.email, firstName: u.firstName, lastName: u.lastName, role: u.role });
+    setEditDialogOpen(true);
+  };
+
+  const openPasswordReset = (u: User) => {
+    setEditingUser(u);
+    setNewPassword("");
+    setPasswordDialogOpen(true);
+  };
+
   if (isLoading) return <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin" /></div>;
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Utenti</h2>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h2 className="text-lg font-semibold">Utenti</h2>
+        <Button data-testid="button-create-user" onClick={() => setCreateDialogOpen(true)}><UserPlus className="h-4 w-4" /> Nuovo utente</Button>
+      </div>
+
+      {resetRequests.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2"><RotateCcw className="h-4 w-4" /> Richieste di reset password</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {resetRequests.map((r: any) => (
+                <div key={r.userId} className="flex items-center justify-between gap-2 flex-wrap border rounded-md p-2">
+                  <div className="text-sm">
+                    <span className="font-medium">{r.username}</span> ({r.email})
+                  </div>
+                  <Button size="sm" data-testid={`button-reset-password-${r.userId}`} onClick={() => {
+                    const u = users.find(u => u.id === r.userId);
+                    if (u) openPasswordReset(u);
+                  }}>
+                    <Key className="h-4 w-4" /> Reimposta
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Table>
         <TableHeader>
           <TableRow>
@@ -771,16 +856,23 @@ function UsersTab() {
               <TableCell>{u.createdAt ? new Date(u.createdAt).toLocaleDateString("it-IT") : ""}</TableCell>
               <TableCell>
                 <div className="flex items-center gap-1 flex-wrap">
+                  <Button size="icon" variant="ghost" data-testid={`button-edit-user-${u.id}`} onClick={() => openEdit(u)} title="Modifica">
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button size="icon" variant="ghost" data-testid={`button-reset-pw-${u.id}`} onClick={() => openPasswordReset(u)} title="Reimposta password">
+                    <Key className="h-4 w-4" />
+                  </Button>
                   <Button
                     size="icon"
                     variant="ghost"
                     data-testid={`button-toggle-block-${u.id}`}
                     onClick={() => blockMutation.mutate({ id: u.id, blocked: !u.isBlocked })}
+                    title={u.isBlocked ? "Sblocca" : "Blocca"}
                   >
                     {u.isBlocked ? <Shield className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
                   </Button>
                   {u.role !== "admin" && (
-                    <Button size="icon" variant="ghost" data-testid={`button-delete-user-${u.id}`} onClick={() => setDeleteId(u.id)}>
+                    <Button size="icon" variant="ghost" data-testid={`button-delete-user-${u.id}`} onClick={() => setDeleteId(u.id)} title="Elimina">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
@@ -790,6 +882,128 @@ function UsersTab() {
           ))}
         </TableBody>
       </Table>
+
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifica Utente</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label>Username</Label>
+              <Input data-testid="input-edit-user-username" value={editForm.username} onChange={(e) => setEditForm({ ...editForm, username: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Email</Label>
+              <Input data-testid="input-edit-user-email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label>Nome</Label>
+                <Input data-testid="input-edit-user-firstName" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} />
+              </div>
+              <div className="grid gap-2">
+                <Label>Cognome</Label>
+                <Input data-testid="input-edit-user-lastName" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Ruolo</Label>
+              <Select value={editForm.role} onValueChange={(v) => setEditForm({ ...editForm, role: v })}>
+                <SelectTrigger data-testid="select-edit-user-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="user">Utente</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>Annulla</Button>
+            <Button data-testid="button-save-edit-user" onClick={() => editingUser && updateMutation.mutate({ id: editingUser.id, data: editForm })} disabled={updateMutation.isPending}>
+              {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Salva
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nuovo Utente</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label>Username</Label>
+              <Input data-testid="input-create-user-username" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Email</Label>
+              <Input data-testid="input-create-user-email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Password</Label>
+              <Input data-testid="input-create-user-password" type="password" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label>Nome</Label>
+                <Input data-testid="input-create-user-firstName" value={createForm.firstName} onChange={(e) => setCreateForm({ ...createForm, firstName: e.target.value })} />
+              </div>
+              <div className="grid gap-2">
+                <Label>Cognome</Label>
+                <Input data-testid="input-create-user-lastName" value={createForm.lastName} onChange={(e) => setCreateForm({ ...createForm, lastName: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Ruolo</Label>
+              <Select value={createForm.role} onValueChange={(v) => setCreateForm({ ...createForm, role: v })}>
+                <SelectTrigger data-testid="select-create-user-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="user">Utente</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>Annulla</Button>
+            <Button data-testid="button-save-create-user" onClick={() => createMutation.mutate(createForm)} disabled={createMutation.isPending}>
+              {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Crea utente
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reimposta Password</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              Reimposta la password per <span className="font-medium">{editingUser?.username}</span> ({editingUser?.email})
+            </p>
+            <div className="grid gap-2">
+              <Label>Nuova password</Label>
+              <Input data-testid="input-reset-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimo 6 caratteri" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPasswordDialogOpen(false)}>Annulla</Button>
+            <Button data-testid="button-save-reset-password" onClick={() => editingUser && passwordMutation.mutate({ id: editingUser.id, newPassword })} disabled={passwordMutation.isPending || newPassword.length < 6}>
+              {passwordMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Reimposta
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={deleteId !== null} onOpenChange={(open) => !open && setDeleteId(null)}>
         <AlertDialogContent>
@@ -854,31 +1068,45 @@ function SettingsTab() {
   const { data: settings = {}, isLoading } = useQuery<Record<string, string>>({ queryKey: ["/api/admin/settings"] });
   const [form, setForm] = useState<Record<string, string>>({});
   const [initialized, setInitialized] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const { toast } = useToast();
 
-  if (!initialized && !isLoading && Object.keys(settings).length > 0) {
-    setForm(settings);
-    setInitialized(true);
-  }
+  const defaultSettings: Record<string, string> = {
+    exam_pass_threshold: "80",
+    exam_min_quizzes: "5",
+    exam_min_avg_score: "70",
+    home_message_it: "",
+    home_message_ar: "",
+    feature_tts_enabled: "true",
+    feature_quiz_enabled: "true",
+    feature_dashboard_enabled: "true",
+    footer_copyright_it: "",
+    footer_copyright_ar: "",
+    footer_email: "",
+    footer_phone: "",
+    footer_address: "",
+    site_name: "Patente B",
+    site_logo: "",
+    color_navbar: "#1e3a5f",
+    color_footer: "#1e3a5f",
+    color_hadith_bg: "#d1fae5",
+    color_hadith_text: "#065f46",
+    color_primary: "#2563eb",
+    color_accent: "#3b82f6",
+  };
 
-  if (!initialized && !isLoading && Object.keys(settings).length === 0) {
-    setForm({
-      exam_pass_threshold: "80",
-      exam_min_quizzes: "5",
-      exam_min_avg_score: "70",
-      home_message_it: "",
-      home_message_ar: "",
-      feature_tts_enabled: "true",
-      feature_quiz_enabled: "true",
-      feature_dashboard_enabled: "true",
-      footer_copyright_it: "",
-      footer_copyright_ar: "",
-    });
+  if (!initialized && !isLoading) {
+    setForm({ ...defaultSettings, ...settings });
     setInitialized(true);
   }
 
   const saveMutation = useMutation({
     mutationFn: (data: Record<string, string>) => apiRequest("PUT", "/api/admin/settings", data),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] }); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/settings/public"] });
+      toast({ title: "Impostazioni salvate" });
+    },
   });
 
   const updateField = (key: string, value: string) => {
@@ -887,6 +1115,45 @@ function SettingsTab() {
 
   const handleSave = () => {
     saveMutation.mutate(form);
+  };
+
+  const handleLogoUpload = async (file: File) => {
+    setLogoUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("logo", file);
+      const res = await fetch("/api/admin/logo", { method: "POST", body: formData, credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setForm((prev) => ({ ...prev, site_logo: data.logoUrl }));
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/settings/public"] });
+        toast({ title: "Logo caricato" });
+      } else {
+        toast({ title: "Errore nel caricamento", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Errore nel caricamento", variant: "destructive" });
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const handleLogoDelete = async () => {
+    setLogoUploading(true);
+    try {
+      const res = await fetch("/api/admin/logo", { method: "DELETE", credentials: "include" });
+      if (res.ok) {
+        setForm((prev) => ({ ...prev, site_logo: "" }));
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/settings/public"] });
+        toast({ title: "Logo rimosso" });
+      }
+    } catch {
+      toast({ title: "Errore", variant: "destructive" });
+    } finally {
+      setLogoUploading(false);
+    }
   };
 
   if (isLoading) return <div className="flex items-center justify-center py-12"><Loader2 className="animate-spin" /></div>;
@@ -900,6 +1167,101 @@ function SettingsTab() {
           Salva impostazioni
         </Button>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+          <CardTitle className="text-base">Logo e nome del sito</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <div className="grid gap-2">
+            <Label>Nome sito</Label>
+            <Input data-testid="input-setting-site_name" value={form.site_name ?? ""} onChange={(e) => updateField("site_name", e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Logo</Label>
+            {form.site_logo ? (
+              <div className="space-y-2">
+                <img src={form.site_logo} alt="Logo" className="h-16 object-contain rounded-md border" data-testid="img-site-logo-preview" />
+                <Button variant="outline" size="sm" onClick={handleLogoDelete} disabled={logoUploading} data-testid="button-delete-logo">
+                  {logoUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                  Rimuovi logo
+                </Button>
+              </div>
+            ) : (
+              <label className="flex items-center gap-2 cursor-pointer border border-dashed rounded-md p-4 hover-elevate transition-colors">
+                {logoUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5 text-muted-foreground" />}
+                <span className="text-sm text-muted-foreground">
+                  {logoUploading ? "Caricamento..." : "Clicca per caricare il logo"}
+                </span>
+                <input
+                  type="file"
+                  className="hidden"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+                  data-testid="input-logo-upload"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleLogoUpload(file);
+                    e.target.value = "";
+                  }}
+                  disabled={logoUploading}
+                />
+              </label>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+          <CardTitle className="text-base flex items-center gap-2"><Palette className="h-4 w-4" /> Colori del sito</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Navbar</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={form.color_navbar ?? "#1e3a5f"} onChange={(e) => updateField("color_navbar", e.target.value)} className="h-9 w-12 rounded-md border cursor-pointer" data-testid="input-color-navbar" />
+                <Input value={form.color_navbar ?? ""} onChange={(e) => updateField("color_navbar", e.target.value)} className="flex-1" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Footer</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={form.color_footer ?? "#1e3a5f"} onChange={(e) => updateField("color_footer", e.target.value)} className="h-9 w-12 rounded-md border cursor-pointer" data-testid="input-color-footer" />
+                <Input value={form.color_footer ?? ""} onChange={(e) => updateField("color_footer", e.target.value)} className="flex-1" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Sfondo banner</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={form.color_hadith_bg ?? "#d1fae5"} onChange={(e) => updateField("color_hadith_bg", e.target.value)} className="h-9 w-12 rounded-md border cursor-pointer" data-testid="input-color-hadith-bg" />
+                <Input value={form.color_hadith_bg ?? ""} onChange={(e) => updateField("color_hadith_bg", e.target.value)} className="flex-1" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Testo banner</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={form.color_hadith_text ?? "#065f46"} onChange={(e) => updateField("color_hadith_text", e.target.value)} className="h-9 w-12 rounded-md border cursor-pointer" data-testid="input-color-hadith-text" />
+                <Input value={form.color_hadith_text ?? ""} onChange={(e) => updateField("color_hadith_text", e.target.value)} className="flex-1" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Colore primario</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={form.color_primary ?? "#2563eb"} onChange={(e) => updateField("color_primary", e.target.value)} className="h-9 w-12 rounded-md border cursor-pointer" data-testid="input-color-primary" />
+                <Input value={form.color_primary ?? ""} onChange={(e) => updateField("color_primary", e.target.value)} className="flex-1" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>Colore accento</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" value={form.color_accent ?? "#3b82f6"} onChange={(e) => updateField("color_accent", e.target.value)} className="h-9 w-12 rounded-md border cursor-pointer" data-testid="input-color-accent" />
+                <Input value={form.color_accent ?? ""} onChange={(e) => updateField("color_accent", e.target.value)} className="flex-1" />
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -964,13 +1326,27 @@ function SettingsTab() {
           <CardTitle className="text-base">Footer</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <div className="grid gap-2">
-            <Label>Copyright (IT)</Label>
-            <Input data-testid="input-setting-footer_copyright_it" value={form.footer_copyright_it ?? ""} onChange={(e) => updateField("footer_copyright_it", e.target.value)} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label>Copyright (IT)</Label>
+              <Input data-testid="input-setting-footer_copyright_it" value={form.footer_copyright_it ?? ""} onChange={(e) => updateField("footer_copyright_it", e.target.value)} />
+            </div>
+            <div className="grid gap-2">
+              <Label>Copyright (AR)</Label>
+              <Input data-testid="input-setting-footer_copyright_ar" value={form.footer_copyright_ar ?? ""} onChange={(e) => updateField("footer_copyright_ar", e.target.value)} />
+            </div>
           </div>
           <div className="grid gap-2">
-            <Label>Copyright (AR)</Label>
-            <Input data-testid="input-setting-footer_copyright_ar" value={form.footer_copyright_ar ?? ""} onChange={(e) => updateField("footer_copyright_ar", e.target.value)} />
+            <Label>Email</Label>
+            <Input data-testid="input-setting-footer_email" value={form.footer_email ?? ""} onChange={(e) => updateField("footer_email", e.target.value)} placeholder="info@esempio.it" />
+          </div>
+          <div className="grid gap-2">
+            <Label>Telefono</Label>
+            <Input data-testid="input-setting-footer_phone" value={form.footer_phone ?? ""} onChange={(e) => updateField("footer_phone", e.target.value)} placeholder="+39 000 000 0000" />
+          </div>
+          <div className="grid gap-2">
+            <Label>Indirizzo</Label>
+            <Input data-testid="input-setting-footer_address" value={form.footer_address ?? ""} onChange={(e) => updateField("footer_address", e.target.value)} placeholder="Via Roma 1, Roma" />
           </div>
         </CardContent>
       </Card>

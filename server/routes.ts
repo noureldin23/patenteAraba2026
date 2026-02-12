@@ -336,6 +336,11 @@ export async function registerRoutes(
     fs.mkdirSync(lessonMediaDir, { recursive: true });
   }
 
+  const logoDir = path.join(process.cwd(), "uploads", "logo");
+  if (!fs.existsSync(logoDir)) {
+    fs.mkdirSync(logoDir, { recursive: true });
+  }
+
   const upload = multer({
     storage: multer.diskStorage({
       destination: (_req, _file, cb) => cb(null, uploadsDir),
@@ -347,6 +352,21 @@ export async function registerRoutes(
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: (_req, file, cb) => {
       const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+      cb(null, allowed.includes(file.mimetype));
+    },
+  });
+
+  const logoUpload = multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, logoDir),
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname) || ".png";
+        cb(null, `logo${ext}`);
+      },
+    }),
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml"];
       cb(null, allowed.includes(file.mimetype));
     },
   });
@@ -431,14 +451,21 @@ export async function registerRoutes(
     }
   });
 
+  const PUBLIC_SETTING_PREFIXES = [
+    "exam_", "feature_", "home_message_", "footer_",
+    "color_", "site_logo",
+  ];
+
   app.get("/api/settings/public", async (_req: Request, res: Response) => {
     try {
       const allSettings = await storage.getAllSettings();
-      const settingsMap: Record<string, string> = {};
+      const publicSettings: Record<string, string> = {};
       for (const s of allSettings) {
-        settingsMap[s.key] = s.value;
+        if (PUBLIC_SETTING_PREFIXES.some(prefix => s.key.startsWith(prefix))) {
+          publicSettings[s.key] = s.value;
+        }
       }
-      res.json(settingsMap);
+      res.json(publicSettings);
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
@@ -526,6 +553,139 @@ export async function registerRoutes(
       if (user.role === "admin") return res.status(400).json({ message: "Cannot delete admin" });
       await storage.deleteUser(id);
       res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/users/:id", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { username, email, firstName, lastName, role } = req.body;
+      const user = await storage.getUser(id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      if (username && username !== user.username) {
+        const existing = await storage.getUserByUsername(username);
+        if (existing && existing.id !== id) return res.status(409).json({ message: "Username already taken" });
+      }
+      if (email && email !== user.email) {
+        const existing = await storage.getUserByEmail(email);
+        if (existing && existing.id !== id) return res.status(409).json({ message: "Email already taken" });
+      }
+      const updated = await storage.adminUpdateUser(id, { username, email, firstName, lastName, role });
+      if (!updated) return res.status(404).json({ message: "User not found" });
+      const { password: _, ...safe } = updated;
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/admin/users/:id/password", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { newPassword } = req.body;
+      if (!newPassword || newPassword.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      const user = await storage.getUser(id);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const hashed = await bcrypt.hash(newPassword, 10);
+      await storage.updateUserPassword(id, hashed);
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/users", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { username, email, password, firstName, lastName, role } = req.body;
+      if (!username || !email || !password) {
+        return res.status(400).json({ message: "Username, email, and password are required" });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) return res.status(409).json({ message: "Username already taken" });
+      const existingEmail = await storage.getUserByEmail(email);
+      if (existingEmail) return res.status(409).json({ message: "Email already registered" });
+      const user = await storage.adminCreateUser({ username, email, password, firstName, lastName, role });
+      const { password: _, ...safe } = user;
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/logo", requireAdmin, logoUpload.single("logo"), async (req: Request, res: Response) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+      const oldFiles = fs.readdirSync(logoDir).filter(f => f !== req.file!.filename);
+      for (const f of oldFiles) {
+        const oldPath = path.join(logoDir, f);
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      }
+      const logoUrl = `/uploads/logo/${req.file.filename}`;
+      await storage.setSetting("site_logo", logoUrl);
+      res.json({ logoUrl });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/logo", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const files = fs.readdirSync(logoDir);
+      for (const f of files) {
+        fs.unlinkSync(path.join(logoDir, f));
+      }
+      await storage.setSetting("site_logo", "");
+      res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/auth/reset-password-request", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ message: "Email is required" });
+      const user = await storage.getUserByEmail(email);
+      if (!user) return res.status(404).json({ message: "No account found with this email" });
+      const token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      await storage.setSetting(`reset_token_${user.id}`, `${token}|${Date.now() + 3600000}`);
+      res.json({ ok: true, message: "Password reset request sent. Contact admin to complete the reset." });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/admin/reset-requests", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const allSettings = await storage.getAllSettings();
+      const resetRequests: any[] = [];
+      for (const s of allSettings) {
+        if (s.key.startsWith("reset_token_")) {
+          const userId = parseInt(s.key.replace("reset_token_", ""));
+          const [token, expires] = s.value.split("|");
+          if (Date.now() < parseInt(expires)) {
+            const user = await storage.getUser(userId);
+            if (user) {
+              resetRequests.push({
+                userId: user.id,
+                username: user.username,
+                email: user.email,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                requestedAt: new Date(parseInt(expires) - 3600000).toISOString(),
+              });
+            }
+          }
+        }
+      }
+      res.json(resetRequests);
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }

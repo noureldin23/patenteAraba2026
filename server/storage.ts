@@ -38,6 +38,8 @@ export interface IStorage {
   blockUser(id: number, blocked: boolean): Promise<User | undefined>;
   deleteUser(id: number): Promise<void>;
   updateUserRole(id: number, role: string): Promise<User | undefined>;
+  adminUpdateUser(id: number, data: { username?: string; email?: string; firstName?: string; lastName?: string; role?: string }): Promise<User | undefined>;
+  adminCreateUser(data: { username: string; email: string; password: string; firstName?: string; lastName?: string; role?: string }): Promise<User>;
   createChapter(data: Partial<Chapter>): Promise<Chapter>;
   updateChapter(id: number, data: Partial<Chapter>): Promise<Chapter | undefined>;
   deleteChapter(id: number): Promise<void>;
@@ -277,6 +279,31 @@ export class DatabaseStorage implements IStorage {
 
   async updateUserRole(id: number, role: string): Promise<User | undefined> {
     const result = await db.update(users).set({ role }).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async adminUpdateUser(id: number, data: { username?: string; email?: string; firstName?: string; lastName?: string; role?: string }): Promise<User | undefined> {
+    const updates: Record<string, any> = {};
+    if (data.username !== undefined) updates.username = data.username;
+    if (data.email !== undefined) updates.email = data.email;
+    if (data.firstName !== undefined) updates.firstName = data.firstName;
+    if (data.lastName !== undefined) updates.lastName = data.lastName;
+    if (data.role !== undefined) updates.role = data.role;
+    if (Object.keys(updates).length === 0) return this.getUser(id);
+    const result = await db.update(users).set(updates).where(eq(users.id, id)).returning();
+    return result[0];
+  }
+
+  async adminCreateUser(data: { username: string; email: string; password: string; firstName?: string; lastName?: string; role?: string }): Promise<User> {
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+    const result = await db.insert(users).values({
+      username: data.username,
+      email: data.email,
+      password: hashedPassword,
+      firstName: data.firstName || "",
+      lastName: data.lastName || "",
+      role: data.role || "user",
+    }).returning();
     return result[0];
   }
 

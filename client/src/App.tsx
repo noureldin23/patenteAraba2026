@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { SiteSettingsProvider } from "@/contexts/SiteSettingsContext";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import NotFound from "@/pages/not-found";
@@ -19,6 +20,7 @@ import ChaptersListPage from "@/pages/chapters-list";
 import ProfilePage from "@/pages/profile";
 import { PrivacyPage, TermsPage, CookiePage } from "@/pages/legal";
 import AdminPage from "@/pages/admin";
+import ForgotPasswordPage from "@/pages/forgot-password";
 
 function Router() {
   return (
@@ -38,6 +40,7 @@ function Router() {
       <Route path="/terms" component={TermsPage} />
       <Route path="/cookie" component={CookiePage} />
       <Route path="/admin" component={AdminPage} />
+      <Route path="/forgot-password" component={ForgotPasswordPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -49,13 +52,15 @@ function App() {
       <TooltipProvider>
         <LanguageProvider>
           <AuthProvider>
-            <div className="min-h-screen bg-background text-foreground flex flex-col">
-              <Navbar />
-              <main className="flex-1">
-                <Router />
-              </main>
-              <Footer />
-            </div>
+            <SiteSettingsProvider>
+              <div className="min-h-screen bg-background text-foreground flex flex-col">
+                <Navbar />
+                <main className="flex-1">
+                  <Router />
+                </main>
+                <Footer />
+              </div>
+            </SiteSettingsProvider>
           </AuthProvider>
         </LanguageProvider>
         <Toaster />

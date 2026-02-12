@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { Card } from "@/components/ui/card";
 import { BookOpen } from "lucide-react";
 
@@ -53,8 +54,12 @@ const ROTATION_INTERVAL = 8000;
 
 export function MotivationalBanner() {
   const { lang } = useLanguage();
+  const settings = useSiteSettings();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(true);
+
+  const bgColor = settings.color_hadith_bg || "";
+  const textColor = settings.color_hadith_text || "";
 
   const messages = lang === "ar" ? messagesAr : messagesIt;
 
@@ -80,14 +85,22 @@ export function MotivationalBanner() {
 
   const current = messages[currentIndex];
 
+  const cardStyle = bgColor ? { backgroundColor: bgColor, borderColor: `${bgColor}80` } : {};
+  const textStyle = textColor ? { color: textColor } : {};
+  const iconBgStyle = bgColor ? { backgroundColor: `${textColor || "#065f46"}20` } : {};
+
   return (
     <Card
-      className="p-4 border-emerald-300/50 dark:border-emerald-600/30 bg-gradient-to-r from-emerald-100 to-green-100 dark:from-emerald-900 dark:to-green-950"
+      className={`p-4 ${bgColor ? "" : "border-emerald-300/50 dark:border-emerald-600/30 bg-gradient-to-r from-emerald-100 to-green-100 dark:from-emerald-900 dark:to-green-950"}`}
+      style={cardStyle}
       data-testid="banner-motivational"
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-full bg-emerald-200 dark:bg-emerald-800/50 flex items-center justify-center shrink-0 mt-0.5">
-          <BookOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-200" />
+        <div
+          className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${bgColor ? "" : "bg-emerald-200 dark:bg-emerald-800/50"}`}
+          style={iconBgStyle}
+        >
+          <BookOpen className={`w-4 h-4 ${textColor ? "" : "text-emerald-700 dark:text-emerald-200"}`} style={textStyle} />
         </div>
         <div
           className="flex-1 min-w-0 transition-opacity duration-400"
@@ -97,12 +110,17 @@ export function MotivationalBanner() {
           }}
         >
           <p
-            className={`text-sm leading-relaxed font-medium text-emerald-900 dark:text-emerald-50 ${lang === "ar" ? "font-arabic" : ""}`}
+            className={`text-sm leading-relaxed font-medium ${textColor ? "" : "text-emerald-900 dark:text-emerald-50"} ${lang === "ar" ? "font-arabic" : ""}`}
+            style={textStyle}
             data-testid="text-motivational-message"
           >
             {lang === "ar" ? `«${current.text}»` : `"${current.text}"`}
           </p>
-          <p className="text-xs text-emerald-600 dark:text-emerald-300/80 mt-1" data-testid="text-motivational-source">
+          <p
+            className={`text-xs mt-1 ${textColor ? "" : "text-emerald-600 dark:text-emerald-300/80"}`}
+            style={textColor ? { color: `${textColor}99` } : {}}
+            data-testid="text-motivational-source"
+          >
             — {current.source}
           </p>
         </div>

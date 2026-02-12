@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSiteSettings } from "@/contexts/SiteSettingsContext";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -40,8 +41,13 @@ function getUserInitials(user: {
 export function Navbar() {
   const { lang, isRtl } = useLanguage();
   const { user, logout } = useAuth();
+  const settings = useSiteSettings();
   const [location, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navbarColor = settings.color_navbar || "#1e3a5f";
+  const siteName = settings.site_name || t(lang, "appName");
+  const siteLogo = settings.site_logo || "";
 
   const navItems = [
     { path: "/", label: t(lang, "home"), icon: Home },
@@ -53,9 +59,13 @@ export function Navbar() {
 
   const displayName = user?.firstName || user?.username || "";
 
+  const navStyle = { backgroundColor: navbarColor };
+  const borderStyle = { borderColor: `${navbarColor}cc` };
+
   return (
     <nav
-      className="sticky top-0 z-50 bg-blue-900 dark:bg-blue-950 border-b border-blue-800 dark:border-blue-900 text-white"
+      className="sticky top-0 z-50 text-white border-b"
+      style={{ ...navStyle, ...borderStyle }}
     >
       <div className="max-w-6xl mx-auto px-4">
         <div className="flex items-center justify-between gap-4 h-14">
@@ -64,11 +74,15 @@ export function Navbar() {
             className="flex items-center gap-2.5 shrink-0"
             data-testid="link-home-logo"
           >
-            <div className="w-9 h-9 rounded-md bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
-              <Car className="w-5 h-5 text-primary-foreground" />
-            </div>
+            {siteLogo ? (
+              <img src={siteLogo} alt={siteName} className="h-9 w-auto object-contain" data-testid="img-navbar-logo" />
+            ) : (
+              <div className="w-9 h-9 rounded-md bg-white/20 flex items-center justify-center">
+                <Car className="w-5 h-5 text-white" />
+              </div>
+            )}
             <span className="font-bold text-sm hidden sm:block tracking-tight">
-              {t(lang, "appName")}
+              {siteName}
             </span>
           </Link>
 
@@ -78,7 +92,7 @@ export function Navbar() {
                 <Button
                   variant={location === item.path ? "secondary" : "ghost"}
                   size="sm"
-                  className={`gap-2 ${location === item.path ? "bg-blue-800 text-white" : "text-blue-100 hover:text-white"}`}
+                  className={`gap-2 ${location === item.path ? "bg-white/20 text-white" : "text-white/80 hover:text-white"}`}
                   data-testid={`link-nav-${item.path.replace("/", "") || "home"}`}
                 >
                   <item.icon className="w-4 h-4" />
@@ -96,7 +110,7 @@ export function Navbar() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="gap-2 text-blue-100 hover:text-white"
+                    className="gap-2 text-white/80 hover:text-white"
                     data-testid="button-profile-dropdown"
                   >
                     <Avatar className="w-7 h-7">
@@ -106,7 +120,7 @@ export function Navbar() {
                           alt={displayName}
                         />
                       )}
-                      <AvatarFallback className="text-xs bg-primary text-primary-foreground">
+                      <AvatarFallback className="text-xs bg-white/20 text-white">
                         {getUserInitials(user)}
                       </AvatarFallback>
                     </Avatar>
@@ -160,12 +174,12 @@ export function Navbar() {
             ) : (
               <div className="hidden sm:flex items-center gap-2">
                 <Link href="/login">
-                  <Button variant="ghost" size="sm" className="text-blue-100 hover:text-white" data-testid="link-login">
+                  <Button variant="ghost" size="sm" className="text-white/80 hover:text-white" data-testid="link-login">
                     {t(lang, "login")}
                   </Button>
                 </Link>
                 <Link href="/register">
-                  <Button size="sm" className="bg-white text-blue-900" data-testid="link-register">
+                  <Button size="sm" className="bg-white text-gray-900" data-testid="link-register">
                     {t(lang, "register")}
                   </Button>
                 </Link>
@@ -174,7 +188,7 @@ export function Navbar() {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden text-blue-100"
+              className="md:hidden text-white/80"
               onClick={() => setMobileOpen(!mobileOpen)}
               data-testid="button-mobile-menu"
             >
@@ -189,7 +203,7 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden border-t border-blue-800 bg-blue-900 px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-white/20 px-4 py-3 space-y-1" style={navStyle}>
           {navItems.map((item) => (
             <Link
               key={item.path}
@@ -198,7 +212,7 @@ export function Navbar() {
             >
               <Button
                 variant={location === item.path ? "secondary" : "ghost"}
-                className={`w-full justify-start gap-2 ${location === item.path ? "bg-blue-800 text-white" : "text-blue-100"}`}
+                className={`w-full justify-start gap-2 ${location === item.path ? "bg-white/20 text-white" : "text-white/80"}`}
                 size="sm"
               >
                 <item.icon className="w-4 h-4" />

@@ -73,6 +73,12 @@ export default function LoginPage() {
           </Button>
         </form>
 
+        <div className="text-center mt-3">
+          <Link href="/forgot-password" className="text-sm text-muted-foreground hover:text-primary transition-colors" data-testid="link-forgot-password">
+            {lang === "ar" ? "هل نسيت كلمة المرور؟" : "Password dimenticata?"}
+          </Link>
+        </div>
+
         <p className="text-sm text-center text-muted-foreground mt-4">
           {t(lang, "noAccount")}{" "}
           <Link href="/register" className="text-primary font-medium" data-testid="link-to-register">
