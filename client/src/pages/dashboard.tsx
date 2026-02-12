@@ -107,18 +107,38 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Card className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center">
+              <BarChart3 className="w-3.5 h-3.5 text-primary" />
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground mb-1">{t(lang, "quizzesTaken")}</p>
           <p className="text-2xl font-bold">{data.totalQuizzes}</p>
         </Card>
         <Card className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center">
+              <Target className="w-3.5 h-3.5 text-primary" />
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground mb-1">{t(lang, "averageScore")}</p>
           <p className="text-2xl font-bold">{data.averageScore}%</p>
         </Card>
         <Card className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center">
+              <Clock className="w-3.5 h-3.5 text-primary" />
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground mb-1">{t(lang, "studyHours")}</p>
           <p className="text-2xl font-bold">{formatTime(data.totalStudyTime)}</p>
         </Card>
         <Card className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-7 h-7 rounded-md bg-primary/10 flex items-center justify-center">
+              <TrendingUp className="w-3.5 h-3.5 text-primary" />
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground mb-1">{t(lang, "overallProgress")}</p>
           <p className="text-2xl font-bold">{data.overallProgress}%</p>
         </Card>

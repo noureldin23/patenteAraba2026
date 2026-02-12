@@ -40,7 +40,7 @@ export default function LoginPage() {
     <div className="min-h-[80vh] flex items-center justify-center px-4">
       <Card className="w-full max-w-sm p-6">
         <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
+          <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary/15 to-primary/5 flex items-center justify-center mx-auto mb-3">
             <LogIn className="w-6 h-6 text-primary" />
           </div>
           <h1 className="text-xl font-bold">{t(lang, "loginTitle")}</h1>

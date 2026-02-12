@@ -82,11 +82,11 @@ export function MotivationalBanner() {
 
   return (
     <Card
-      className="p-4 border-primary/15 bg-primary/[0.03]"
+      className="p-4 border-primary/20 bg-gradient-to-r from-primary/[0.06] to-primary/[0.02]"
       data-testid="banner-motivational"
     >
       <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+        <div className="w-9 h-9 rounded-full bg-primary/12 flex items-center justify-center shrink-0 mt-0.5">
           <BookOpen className="w-4 h-4 text-primary" />
         </div>
         <div

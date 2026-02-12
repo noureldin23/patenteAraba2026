@@ -47,7 +47,7 @@ export function ChapterCard({ chapter, questionsCount = 0, progress = 0 }: Chapt
       >
         <Card className="overflow-hidden h-full">
           {chapterImage && (
-            <div className="w-full h-28">
+            <div className="relative w-full h-28">
               <img
                 src={chapterImage}
                 alt={title}
@@ -55,6 +55,7 @@ export function ChapterCard({ chapter, questionsCount = 0, progress = 0 }: Chapt
                 loading="lazy"
                 data-testid={`img-chapter-${chapter.id}`}
               />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/15 to-transparent" />
             </div>
           )}
           <div className="p-4">

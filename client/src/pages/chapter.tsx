@@ -67,13 +67,14 @@ export default function ChapterPage() {
       </div>
 
       {getChapterImage(chapter.orderNum) && (
-        <div className="w-full h-40 sm:h-52 overflow-hidden rounded-md">
+        <div className="relative w-full h-40 sm:h-52 overflow-hidden rounded-md">
           <img
             src={getChapterImage(chapter.orderNum)}
             alt={title}
             className="w-full h-full object-cover"
             data-testid="img-chapter-detail"
           />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
         </div>
       )}
 

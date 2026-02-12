@@ -38,14 +38,14 @@ export default function HomePage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-8">
-      <section className="relative overflow-hidden rounded-lg min-h-[220px]" data-testid="hero-section">
+      <section className="relative overflow-hidden rounded-lg min-h-[240px]" data-testid="hero-section">
         <img
           src={heroBg}
           alt=""
           className="absolute inset-0 w-full h-full object-cover"
           data-testid="img-hero-bg"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/60 to-black/40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/30" />
         <div className="relative z-10 p-6 sm:p-8">
           <div className="flex items-start gap-4 flex-wrap">
             {user ? (

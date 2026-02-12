@@ -37,14 +37,14 @@ export function Navbar() {
   const displayName = user?.firstName || user?.username || "";
 
   return (
-    <nav className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b">
+    <nav className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/60">
       <div className="max-w-6xl mx-auto px-4">
         <div className="flex items-center justify-between gap-4 h-14">
-          <Link href="/" className="flex items-center gap-2 shrink-0" data-testid="link-home-logo">
-            <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0" data-testid="link-home-logo">
+            <div className="w-9 h-9 rounded-md bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
               <Car className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="font-semibold text-sm hidden sm:block">{t(lang, "appName")}</span>
+            <span className="font-bold text-sm hidden sm:block tracking-tight">{t(lang, "appName")}</span>
           </Link>
 
           <div className="hidden md:flex items-center gap-1">
