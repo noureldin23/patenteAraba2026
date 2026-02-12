@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight, Trophy, RotateCcw, Home, Send } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight, Trophy, RotateCcw, Home, Send, Volume2, Languages } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Question } from "@shared/schema";
 import { Link } from "wouter";
@@ -24,6 +24,62 @@ interface AnswerRecord {
   questionId: number;
   userAnswer: boolean | null;
   isCorrect: boolean;
+}
+
+function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId }: {
+  questionText: string;
+  secondaryText: string;
+  lang: string;
+  onSpeak: () => void;
+  questionId: number;
+}) {
+  const [showTranslation, setShowTranslation] = useState(false);
+  const hasTranslation = secondaryText && secondaryText !== questionText;
+
+  useEffect(() => {
+    setShowTranslation(false);
+  }, [questionId]);
+
+  return (
+    <Card className="p-6">
+      <p className="text-base font-medium leading-relaxed" data-testid="text-question">
+        {questionText}
+      </p>
+      <div className="flex items-center gap-2 mt-3">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onSpeak}
+          className="gap-1.5 text-muted-foreground"
+          data-testid="button-speak-question"
+        >
+          <Volume2 className="w-4 h-4" />
+          {lang === "ar" ? "استمع" : "Ascolta"}
+        </Button>
+        {hasTranslation && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setShowTranslation(!showTranslation)}
+            className="gap-1.5 text-muted-foreground"
+            data-testid="button-translate-question"
+          >
+            <Languages className="w-4 h-4" />
+            {lang === "ar" ? "Italiano" : "عربي"}
+          </Button>
+        )}
+      </div>
+      {showTranslation && hasTranslation && (
+        <p
+          className="text-sm text-muted-foreground leading-relaxed border-t pt-3 mt-2"
+          dir={lang === "ar" ? "ltr" : "rtl"}
+          data-testid="text-question-translation"
+        >
+          {secondaryText}
+        </p>
+      )}
+    </Card>
+  );
 }
 
 export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineProps) {
@@ -223,6 +279,15 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
   const answeredCount = answers.size;
   const progressPercent = (answeredCount / totalQuestions) * 100;
 
+  const speakQuestion = () => {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(questionText);
+    utterance.lang = lang === "ar" ? "ar-SA" : "it-IT";
+    utterance.rate = 0.9;
+    window.speechSynthesis.speak(utterance);
+  };
+
   return (
     <div className="max-w-2xl mx-auto space-y-4">
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -270,16 +335,13 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
         </Card>
       )}
 
-      <Card className="p-6">
-        <p className="text-base font-medium leading-relaxed mb-3" data-testid="text-question">
-          {questionText}
-        </p>
-        {secondaryText && secondaryText !== questionText && (
-          <p className="text-sm text-muted-foreground leading-relaxed border-t pt-3" dir={lang === "ar" ? "ltr" : "rtl"}>
-            {secondaryText}
-          </p>
-        )}
-      </Card>
+      <QuestionCard
+        questionText={questionText}
+        secondaryText={secondaryText}
+        lang={lang}
+        onSpeak={speakQuestion}
+        questionId={currentQuestion.id}
+      />
 
       <div className="grid grid-cols-2 gap-3">
         <Button
