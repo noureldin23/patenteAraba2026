@@ -37,7 +37,7 @@ export function Navbar() {
   const displayName = user?.firstName || user?.username || "";
 
   return (
-    <nav className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/60">
+    <nav className="sticky top-0 z-50 bg-card/95 backdrop-blur-md border-b border-border/60">
       <div className="max-w-6xl mx-auto px-4">
         <div className="flex items-center justify-between gap-4 h-14">
           <Link href="/" className="flex items-center gap-2.5 shrink-0" data-testid="link-home-logo">

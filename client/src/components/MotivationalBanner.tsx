@@ -82,12 +82,12 @@ export function MotivationalBanner() {
 
   return (
     <Card
-      className="p-4 border-primary/20 bg-gradient-to-r from-primary/[0.06] to-primary/[0.02]"
+      className="p-4 border-amber-300/40 dark:border-amber-500/30 bg-gradient-to-r from-amber-50 to-orange-50/50 dark:from-amber-950/30 dark:to-orange-950/20"
       data-testid="banner-motivational"
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-full bg-primary/12 flex items-center justify-center shrink-0 mt-0.5">
-          <BookOpen className="w-4 h-4 text-primary" />
+        <div className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0 mt-0.5">
+          <BookOpen className="w-4 h-4 text-amber-600 dark:text-amber-400" />
         </div>
         <div
           className="flex-1 min-w-0 transition-opacity duration-400"
@@ -97,12 +97,12 @@ export function MotivationalBanner() {
           }}
         >
           <p
-            className={`text-sm leading-relaxed font-medium ${lang === "ar" ? "font-arabic" : ""}`}
+            className={`text-sm leading-relaxed font-medium text-amber-900 dark:text-amber-100 ${lang === "ar" ? "font-arabic" : ""}`}
             data-testid="text-motivational-message"
           >
             {lang === "ar" ? `«${current.text}»` : `"${current.text}"`}
           </p>
-          <p className="text-xs text-muted-foreground mt-1" data-testid="text-motivational-source">
+          <p className="text-xs text-amber-700/70 dark:text-amber-300/60 mt-1" data-testid="text-motivational-source">
             — {current.source}
           </p>
         </div>
