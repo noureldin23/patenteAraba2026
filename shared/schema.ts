@@ -37,6 +37,8 @@ export const lessons = pgTable("lessons", {
   titleAr: text("title_ar").notNull(),
   contentIt: text("content_it").notNull(),
   contentAr: text("content_ar").notNull(),
+  mediaUrl: text("media_url"),
+  mediaType: text("media_type"),
   orderNum: integer("order_num").notNull().default(0),
   published: boolean("published").notNull().default(true),
 });
