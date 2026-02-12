@@ -70,13 +70,32 @@ function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId }
         )}
       </div>
       {showTranslation && hasTranslation && (
-        <p
-          className="text-sm text-muted-foreground leading-relaxed border-t pt-3 mt-2"
-          dir={lang === "ar" ? "ltr" : "rtl"}
-          data-testid="text-question-translation"
-        >
-          {secondaryText}
-        </p>
+        <div className="border-t pt-3 mt-2">
+          <p
+            className="text-sm text-muted-foreground leading-relaxed"
+            dir={lang === "ar" ? "ltr" : "rtl"}
+            data-testid="text-question-translation"
+          >
+            {secondaryText}
+          </p>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              if (!("speechSynthesis" in window)) return;
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(secondaryText);
+              u.lang = lang === "ar" ? "it-IT" : "ar-SA";
+              u.rate = 0.9;
+              window.speechSynthesis.speak(u);
+            }}
+            className="gap-1.5 text-muted-foreground mt-2"
+            data-testid="button-speak-translation"
+          >
+            <Volume2 className="w-4 h-4" />
+            {lang === "ar" ? "Ascolta" : "استمع"}
+          </Button>
+        </div>
       )}
     </Card>
   );
