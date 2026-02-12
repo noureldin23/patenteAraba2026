@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Redirect } from "wouter";
@@ -17,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Users, BookOpen, GraduationCap, HelpCircle, BarChart3, Settings, Plus, Pencil, Trash2, Shield, Ban, FileText, Loader2 } from "lucide-react";
+import { Users, BookOpen, GraduationCap, HelpCircle, BarChart3, Settings, Plus, Pencil, Trash2, Shield, Ban, FileText, Loader2, Upload, X, Image, Video } from "lucide-react";
 
 interface AdminStats {
   totalUsers: number;
@@ -246,6 +247,8 @@ function LessonsTab() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [filterChapter, setFilterChapter] = useState<string>("all");
   const [form, setForm] = useState({ chapterId: 0, titleIt: "", titleAr: "", contentIt: "", contentAr: "", orderNum: 0, published: true });
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const { toast } = useToast();
 
   const { data: chapters = [] } = useQuery<Chapter[]>({ queryKey: ["/api/admin/chapters"] });
   const { data: lessons = [], isLoading } = useQuery<Lesson[]>({ queryKey: ["/api/admin/lessons"] });
@@ -271,6 +274,55 @@ function LessonsTab() {
     mutationFn: ({ id, published }: { id: number; published: boolean }) => apiRequest("PUT", `/api/admin/lessons/${id}`, { published }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/admin/lessons"] }); },
   });
+
+  const handleMediaUpload = async (file: File) => {
+    if (!editing) return;
+    setMediaUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("media", file);
+      const res = await fetch(`/api/admin/lessons/${editing.id}/media`, {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setEditing(updated);
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/lessons"] });
+        toast({ title: "Media caricato con successo" });
+      } else {
+        toast({ title: "Errore nel caricamento", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Errore nel caricamento", variant: "destructive" });
+    } finally {
+      setMediaUploading(false);
+    }
+  };
+
+  const handleMediaDelete = async () => {
+    if (!editing) return;
+    setMediaUploading(true);
+    try {
+      const res = await fetch(`/api/admin/lessons/${editing.id}/media`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setEditing(updated);
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/lessons"] });
+        toast({ title: "Media rimosso" });
+      } else {
+        toast({ title: "Errore nella rimozione", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Errore nella rimozione", variant: "destructive" });
+    } finally {
+      setMediaUploading(false);
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -322,6 +374,7 @@ function LessonsTab() {
             <TableHead>Capitolo</TableHead>
             <TableHead>Titolo (IT)</TableHead>
             <TableHead>Titolo (AR)</TableHead>
+            <TableHead>Media</TableHead>
             <TableHead>Pubblicato</TableHead>
             <TableHead>Azioni</TableHead>
           </TableRow>
@@ -333,6 +386,13 @@ function LessonsTab() {
               <TableCell>{getChapterName(l.chapterId)}</TableCell>
               <TableCell>{l.titleIt}</TableCell>
               <TableCell>{l.titleAr}</TableCell>
+              <TableCell>
+                {l.mediaUrl ? (
+                  l.mediaType === "video" ? <Video className="h-4 w-4 text-muted-foreground" /> : <Image className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <span className="text-muted-foreground">-</span>
+                )}
+              </TableCell>
               <TableCell>
                 <Switch
                   data-testid={`switch-lesson-published-${l.id}`}
@@ -386,6 +446,55 @@ function LessonsTab() {
               <Label>Contenuto (AR)</Label>
               <Textarea data-testid="input-lesson-contentAr" value={form.contentAr} onChange={(e) => setForm({ ...form, contentAr: e.target.value })} rows={5} />
             </div>
+            {editing && (
+              <div className="grid gap-2">
+                <Label>Foto / Video</Label>
+                {editing.mediaUrl ? (
+                  <div className="space-y-2">
+                    {editing.mediaType === "video" ? (
+                      <video src={editing.mediaUrl} controls className="w-full rounded-md max-h-48" data-testid="video-lesson-preview" />
+                    ) : (
+                      <img src={editing.mediaUrl} alt="" className="w-full rounded-md max-h-48 object-contain" data-testid="img-lesson-preview" />
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleMediaDelete}
+                      disabled={mediaUploading}
+                      data-testid="button-delete-lesson-media"
+                    >
+                      {mediaUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                      Rimuovi media
+                    </Button>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="flex items-center gap-2 cursor-pointer border border-dashed rounded-md p-4 hover-elevate transition-colors">
+                      {mediaUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5 text-muted-foreground" />}
+                      <span className="text-sm text-muted-foreground">
+                        {mediaUploading ? "Caricamento..." : "Clicca per caricare foto o video"}
+                      </span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+                        data-testid="input-lesson-media"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleMediaUpload(file);
+                          e.target.value = "";
+                        }}
+                        disabled={mediaUploading}
+                      />
+                    </label>
+                    <p className="text-xs text-muted-foreground mt-1">Formati: JPG, PNG, WebP, GIF, MP4, WebM. Max 50MB.</p>
+                  </div>
+                )}
+              </div>
+            )}
+            {!editing && (
+              <p className="text-xs text-muted-foreground">Salva prima la lezione, poi potrai aggiungere foto o video modificandola.</p>
+            )}
             <div className="grid gap-2">
               <Label>Ordine</Label>
               <Input data-testid="input-lesson-orderNum" type="number" value={form.orderNum} onChange={(e) => setForm({ ...form, orderNum: parseInt(e.target.value) || 0 })} />

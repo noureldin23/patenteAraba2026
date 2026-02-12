@@ -331,6 +331,11 @@ export async function registerRoutes(
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 
+  const lessonMediaDir = path.join(process.cwd(), "uploads", "lessons");
+  if (!fs.existsSync(lessonMediaDir)) {
+    fs.mkdirSync(lessonMediaDir, { recursive: true });
+  }
+
   const upload = multer({
     storage: multer.diskStorage({
       destination: (_req, _file, cb) => cb(null, uploadsDir),
@@ -342,6 +347,21 @@ export async function registerRoutes(
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: (_req, file, cb) => {
       const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+      cb(null, allowed.includes(file.mimetype));
+    },
+  });
+
+  const lessonMediaUpload = multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, lessonMediaDir),
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname) || ".jpg";
+        cb(null, `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`);
+      },
+    }),
+    limits: { fileSize: 50 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime"];
       cb(null, allowed.includes(file.mimetype));
     },
   });
@@ -594,6 +614,41 @@ export async function registerRoutes(
       const id = parseInt(req.params.id);
       await storage.deleteLesson(id);
       res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/admin/lessons/:id/media", requireAdmin, lessonMediaUpload.single("media"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+      const mediaUrl = `/uploads/lessons/${req.file.filename}`;
+      const mediaType = req.file.mimetype.startsWith("video/") ? "video" : "image";
+      const lesson = await storage.getLesson(id);
+      if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+      if (lesson.mediaUrl) {
+        const oldPath = path.join(process.cwd(), lesson.mediaUrl.replace(/^\//, ""));
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      }
+      const updated = await storage.updateLesson(id, { mediaUrl, mediaType });
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/admin/lessons/:id/media", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const lesson = await storage.getLesson(id);
+      if (!lesson) return res.status(404).json({ message: "Lesson not found" });
+      if (lesson.mediaUrl) {
+        const oldPath = path.join(process.cwd(), lesson.mediaUrl.replace(/^\//, ""));
+        if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      }
+      const updated = await storage.updateLesson(id, { mediaUrl: null, mediaType: null });
+      res.json(updated);
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }

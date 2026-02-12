@@ -117,11 +117,22 @@ export default function LessonPage() {
       <h1 className="text-2xl font-bold">{lessonTitle}</h1>
 
       {lang === "it" ? (
-        <div className="space-y-2">
-          <TextToSpeech text={getTextOnly(lesson.contentIt)} speechLang="it" />
-          <Card className="p-6">
-            {renderContentWithImages(lesson.contentIt, "ltr")}
-          </Card>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <TextToSpeech text={getTextOnly(lesson.contentIt)} speechLang="it" />
+            <Card className="p-6">
+              {renderContentWithImages(lesson.contentIt, "ltr")}
+            </Card>
+          </div>
+          {lesson.mediaUrl && (
+            <div className="rounded-md overflow-hidden">
+              {lesson.mediaType === "video" ? (
+                <video src={lesson.mediaUrl} controls className="w-full rounded-md" data-testid="video-lesson-media" />
+              ) : (
+                <img src={lesson.mediaUrl} alt="" className="w-full rounded-md" data-testid="img-lesson-media" />
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -132,6 +143,15 @@ export default function LessonPage() {
               {renderContentWithImages(lesson.contentIt, "ltr")}
             </Card>
           </div>
+          {lesson.mediaUrl && (
+            <div className="rounded-md overflow-hidden">
+              {lesson.mediaType === "video" ? (
+                <video src={lesson.mediaUrl} controls className="w-full rounded-md" data-testid="video-lesson-media" />
+              ) : (
+                <img src={lesson.mediaUrl} alt="" className="w-full rounded-md" data-testid="img-lesson-media" />
+              )}
+            </div>
+          )}
           {lesson.contentAr && (
             <div className="space-y-2">
               <h2 className="text-lg font-semibold text-muted-foreground" dir="rtl">عربي</h2>

@@ -45,6 +45,8 @@ Tabs:
 - PUT/DELETE /api/admin/chapters/:id
 - GET/POST /api/admin/lessons - Lesson CRUD
 - PUT/DELETE /api/admin/lessons/:id
+- POST /api/admin/lessons/:id/media - Upload lesson media (photo/video)
+- DELETE /api/admin/lessons/:id/media - Remove lesson media
 - GET/POST /api/admin/questions - Question CRUD
 - PUT/DELETE /api/admin/questions/:id
 - GET /api/admin/users - User list
@@ -56,7 +58,7 @@ Tabs:
 ## Database Tables
 - users: id, username, email, password, firstName, lastName, profileImageUrl, role, languagePreference, isBlocked, createdAt
 - chapters: id, titleIt, titleAr, descriptionIt, descriptionAr, categoryIt, categoryAr, orderNum, iconName, published
-- lessons: id, chapterId, titleIt, titleAr, contentIt, contentAr, orderNum, published
+- lessons: id, chapterId, titleIt, titleAr, contentIt, contentAr, mediaUrl, mediaType, orderNum, published
 - questions: id, chapterId, textIt, textAr, isTrue, explanationIt, explanationAr, blockCode, published
 - quiz_results: id, userId, mode, score, total, timeSpent, createdAt
 - quiz_answers: id, quizResultId, questionId, userAnswer, isCorrect
