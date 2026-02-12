@@ -82,12 +82,12 @@ export function MotivationalBanner() {
 
   return (
     <Card
-      className="p-4 border-emerald-300/40 dark:border-emerald-500/30 bg-gradient-to-r from-emerald-50 to-green-50/50 dark:from-emerald-950/30 dark:to-green-950/20"
+      className="p-4 border-emerald-700/30 dark:border-emerald-600/30 bg-gradient-to-r from-emerald-800 to-green-900 dark:from-emerald-900 dark:to-green-950"
       data-testid="banner-motivational"
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center shrink-0 mt-0.5">
-          <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+        <div className="w-9 h-9 rounded-full bg-emerald-700/50 flex items-center justify-center shrink-0 mt-0.5">
+          <BookOpen className="w-4 h-4 text-emerald-200" />
         </div>
         <div
           className="flex-1 min-w-0 transition-opacity duration-400"
@@ -97,12 +97,12 @@ export function MotivationalBanner() {
           }}
         >
           <p
-            className={`text-sm leading-relaxed font-medium text-emerald-900 dark:text-emerald-100 ${lang === "ar" ? "font-arabic" : ""}`}
+            className={`text-sm leading-relaxed font-medium text-emerald-50 ${lang === "ar" ? "font-arabic" : ""}`}
             data-testid="text-motivational-message"
           >
             {lang === "ar" ? `«${current.text}»` : `"${current.text}"`}
           </p>
-          <p className="text-xs text-emerald-700/70 dark:text-emerald-300/60 mt-1" data-testid="text-motivational-source">
+          <p className="text-xs text-emerald-300/80 mt-1" data-testid="text-motivational-source">
             — {current.source}
           </p>
         </div>
