@@ -47,7 +47,7 @@ export async function registerRoutes(
 
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const { username, email, password, firstName, lastName } = req.body;
+      const { username, email, password, firstName, lastName, languagePreference } = req.body;
       if (!username || !email || !password) {
         return res.status(400).json({ message: "Missing fields" });
       }
@@ -66,11 +66,15 @@ export async function registerRoutes(
       }
 
       const user = await storage.createUser({ username, email, password });
-      if (firstName || lastName) {
-        const updated = await storage.updateUserProfile(user.id, {
-          firstName: firstName || "",
-          lastName: lastName || "",
-        });
+      const profileData: Record<string, any> = {};
+      if (firstName) profileData.firstName = firstName;
+      if (lastName) profileData.lastName = lastName;
+      if (languagePreference === "ar" || languagePreference === "it") {
+        profileData.languagePreference = languagePreference;
+      }
+
+      if (Object.keys(profileData).length > 0) {
+        const updated = await storage.updateUserProfile(user.id, profileData);
         if (updated) {
           req.session.userId = updated.id;
           const { password: _, ...safeUser } = updated;
@@ -401,11 +405,18 @@ export async function registerRoutes(
 
   app.put("/api/profile", requireAuth, async (req: Request, res: Response) => {
     try {
-      const { firstName, lastName, email } = req.body;
+      const { firstName, lastName, email, languagePreference } = req.body;
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return res.status(400).json({ message: "Invalid email format" });
       }
-      const updated = await storage.updateUserProfile(req.session.userId!, { firstName, lastName, email });
+      const profileData: Record<string, any> = {};
+      if (firstName !== undefined) profileData.firstName = firstName;
+      if (lastName !== undefined) profileData.lastName = lastName;
+      if (email !== undefined) profileData.email = email;
+      if (languagePreference === "ar" || languagePreference === "it") {
+        profileData.languagePreference = languagePreference;
+      }
+      const updated = await storage.updateUserProfile(req.session.userId!, profileData);
       if (!updated) return res.status(404).json({ message: "User not found" });
       const { password: _, ...safeUser } = updated;
       res.json(safeUser);

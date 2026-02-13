@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
-import { Camera, Trash2, Check, X, Eye, EyeOff, User, Lock, Upload } from "lucide-react";
+import { Camera, Trash2, Check, X, Eye, EyeOff, User, Lock, Upload, Globe } from "lucide-react";
 import { Redirect } from "wouter";
 
 function getUserInitials(user: { firstName?: string; lastName?: string; username: string }) {
@@ -39,7 +39,7 @@ function getStrengthLabel(score: number, lang: "it" | "ar") {
 }
 
 export default function ProfilePage() {
-  const { lang } = useLanguage();
+  const { lang, setLang } = useLanguage();
   const { user } = useAuth();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -189,6 +189,29 @@ export default function ProfilePage() {
               </Button>
             )}
           </div>
+        </div>
+      </Card>
+
+      <Card className="p-6" data-testid="card-language-preference">
+        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+          <Globe className="w-5 h-5" />
+          {lang === "ar" ? "اللغة المفضلة" : "Lingua preferita"}
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant={lang === "it" ? "default" : "outline"}
+            onClick={() => setLang("it")}
+            data-testid="button-profile-lang-it"
+          >
+            Italiano
+          </Button>
+          <Button
+            variant={lang === "ar" ? "default" : "outline"}
+            onClick={() => setLang("ar")}
+            data-testid="button-profile-lang-ar"
+          >
+            العربية
+          </Button>
         </div>
       </Card>
 

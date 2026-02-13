@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 
 export default function RegisterPage() {
-  const { lang } = useLanguage();
+  const { lang, setLang } = useLanguage();
   const { register } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -22,6 +22,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [selectedLang, setSelectedLang] = useState<"it" | "ar">(lang === "ar" ? "ar" : "it");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,7 +57,7 @@ export default function RegisterPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await register(username, email, password, firstName, lastName);
+      await register(username, email, password, firstName, lastName, selectedLang);
 
       if (photoFile) {
         try {
@@ -145,6 +146,27 @@ export default function RegisterPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>{lang === "ar" ? "اختر اللغة" : "Scegli la lingua"}</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={selectedLang === "it" ? "default" : "outline"}
+                onClick={() => setSelectedLang("it")}
+                data-testid="button-lang-it"
+              >
+                Italiano
+              </Button>
+              <Button
+                type="button"
+                variant={selectedLang === "ar" ? "default" : "outline"}
+                onClick={() => setSelectedLang("ar")}
+                data-testid="button-lang-ar"
+              >
+                العربية
+              </Button>
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="firstName">{t(lang, "firstName")}</Label>

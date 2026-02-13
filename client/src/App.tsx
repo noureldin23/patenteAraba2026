@@ -1,10 +1,11 @@
 import { Switch, Route } from "wouter";
+import { useEffect, useRef } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { LanguageProvider } from "@/contexts/LanguageContext";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { LanguageProvider, useLanguage } from "@/contexts/LanguageContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SiteSettingsProvider } from "@/contexts/SiteSettingsContext";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -21,6 +22,24 @@ import ProfilePage from "@/pages/profile";
 import { PrivacyPage, TermsPage, CookiePage } from "@/pages/legal";
 import AdminPage from "@/pages/admin";
 import ForgotPasswordPage from "@/pages/forgot-password";
+
+function LanguageSync() {
+  const { user } = useAuth();
+  const { syncFromUser } = useLanguage();
+  const lastSyncedId = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (user && user.languagePreference && user.id !== lastSyncedId.current) {
+      lastSyncedId.current = user.id;
+      syncFromUser(user.languagePreference);
+    }
+    if (!user) {
+      lastSyncedId.current = null;
+    }
+  }, [user, syncFromUser]);
+
+  return null;
+}
 
 function Router() {
   return (
@@ -52,6 +71,7 @@ function App() {
       <TooltipProvider>
         <LanguageProvider>
           <AuthProvider>
+            <LanguageSync />
             <SiteSettingsProvider>
               <div className="min-h-screen bg-background text-foreground flex flex-col">
                 <Navbar />
