@@ -24,6 +24,7 @@ import {
   User,
   ChevronDown,
   Shield,
+  GraduationCap,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -150,6 +151,16 @@ export function Navbar() {
                     <User className="w-4 h-4" />
                     {t(lang, "profile")}
                   </DropdownMenuItem>
+                  {user.role === "teacher" && (
+                    <DropdownMenuItem
+                      onClick={() => setLocation("/teacher")}
+                      className="gap-2 cursor-pointer"
+                      data-testid="menu-teacher"
+                    >
+                      <GraduationCap className="w-4 h-4" />
+                      {lang === "ar" ? "طلابي" : "I miei studenti"}
+                    </DropdownMenuItem>
+                  )}
                   {user.role === "admin" && (
                     <DropdownMenuItem
                       onClick={() => setLocation("/admin")}

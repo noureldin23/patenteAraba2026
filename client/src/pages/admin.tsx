@@ -844,8 +844,8 @@ function UsersTab() {
               <TableCell>{u.firstName}</TableCell>
               <TableCell>{u.lastName}</TableCell>
               <TableCell>
-                <Badge variant={u.role === "admin" ? "default" : "secondary"} className="no-default-hover-elevate">
-                  {u.role === "admin" ? "Admin" : "Utente"}
+                <Badge variant={u.role === "admin" ? "default" : u.role === "teacher" ? "outline" : "secondary"} className="no-default-hover-elevate">
+                  {u.role === "admin" ? "Admin" : u.role === "teacher" ? "Insegnante" : "Utente"}
                 </Badge>
               </TableCell>
               <TableCell>
@@ -915,6 +915,7 @@ function UsersTab() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="user">Utente</SelectItem>
+                  <SelectItem value="teacher">Insegnante</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>
@@ -966,6 +967,7 @@ function UsersTab() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="user">Utente</SelectItem>
+                  <SelectItem value="teacher">Insegnante</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>

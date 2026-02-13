@@ -10,6 +10,7 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   firstName: text("first_name").notNull().default(""),
   lastName: text("last_name").notNull().default(""),
+  phone: text("phone").notNull().default(""),
   profileImageUrl: text("profile_image_url"),
   role: text("role").notNull().default("user"),
   languagePreference: text("language_preference").notNull().default("it"),
@@ -87,6 +88,35 @@ export const siteSettings = pgTable("site_settings", {
   value: text("value").notNull().default(""),
 });
 
+export const teacherStudents = pgTable("teacher_students", {
+  id: serial("id").primaryKey(),
+  teacherId: integer("teacher_id").notNull(),
+  studentId: integer("student_id").notNull(),
+  status: text("status").notNull().default("pending"),
+  examReady: boolean("exam_ready").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const teacherNotifications = pgTable("teacher_notifications", {
+  id: serial("id").primaryKey(),
+  teacherId: integer("teacher_id").notNull(),
+  studentId: integer("student_id").notNull(),
+  type: text("type").notNull().default("enrollment_request"),
+  message: text("message").notNull().default(""),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const teacherMessages = pgTable("teacher_messages", {
+  id: serial("id").primaryKey(),
+  teacherId: integer("teacher_id").notNull(),
+  studentId: integer("student_id").notNull(),
+  senderRole: text("sender_role").notNull(),
+  message: text("message").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   email: true,
@@ -105,6 +135,9 @@ export const insertQuizResultSchema = createInsertSchema(quizResults).omit({ id:
 export const insertQuizAnswerSchema = createInsertSchema(quizAnswers).omit({ id: true });
 export const insertUserLessonProgressSchema = createInsertSchema(userLessonProgress).omit({ id: true, visitedAt: true });
 export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({ id: true });
+export const insertTeacherStudentSchema = createInsertSchema(teacherStudents).omit({ id: true, createdAt: true });
+export const insertTeacherNotificationSchema = createInsertSchema(teacherNotifications).omit({ id: true, createdAt: true });
+export const insertTeacherMessageSchema = createInsertSchema(teacherMessages).omit({ id: true, createdAt: true });
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -115,3 +148,6 @@ export type QuizResult = typeof quizResults.$inferSelect;
 export type QuizAnswer = typeof quizAnswers.$inferSelect;
 export type UserLessonProgress = typeof userLessonProgress.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
+export type TeacherStudent = typeof teacherStudents.$inferSelect;
+export type TeacherNotification = typeof teacherNotifications.$inferSelect;
+export type TeacherMessage = typeof teacherMessages.$inferSelect;

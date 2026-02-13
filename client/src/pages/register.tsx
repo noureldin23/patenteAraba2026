@@ -7,10 +7,12 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link, useLocation } from "wouter";
 import { UserPlus, Loader2, Camera, X, Eye, EyeOff, Check, Circle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
 
 export default function RegisterPage() {
   const { lang, setLang } = useLanguage();
@@ -26,10 +28,16 @@ export default function RegisterPage() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [selectedTeacherId, setSelectedTeacherId] = useState<string>("");
   const [showPassword, setShowPassword] = useState(false);
   const [usernameError, setUsernameError] = useState("");
   const [emailError, setEmailError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: teachers = [] } = useQuery<{ id: number; firstName: string; lastName: string; email: string }[]>({
+    queryKey: ["/api/teachers"],
+  });
 
   const pwCriteria = [
     { key: "len", met: password.length >= 8, it: "Almeno 8 caratteri", ar: "8 أحرف على الأقل" },
@@ -64,7 +72,8 @@ export default function RegisterPage() {
     setUsernameError("");
     setEmailError("");
     try {
-      await register(username, email, password, firstName, lastName, selectedLang);
+      const teacherIdNum = selectedTeacherId && selectedTeacherId !== "none" ? parseInt(selectedTeacherId) : undefined;
+      await register(username, email, password, firstName, lastName, selectedLang, phone || undefined, teacherIdNum);
 
       if (photoFile) {
         try {
@@ -225,6 +234,35 @@ export default function RegisterPage() {
               <p className="text-sm text-destructive" data-testid="text-email-error">{emailError}</p>
             )}
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="phone">{t(lang, "phone")}</Label>
+            <Input
+              id="phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={lang === "ar" ? "+39 ..." : "+39 ..."}
+              data-testid="input-register-phone"
+            />
+          </div>
+          {teachers.length > 0 && (
+            <div className="space-y-2">
+              <Label>{t(lang, "selectTeacher")}</Label>
+              <Select value={selectedTeacherId} onValueChange={setSelectedTeacherId}>
+                <SelectTrigger data-testid="select-teacher">
+                  <SelectValue placeholder={t(lang, "noTeacher")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t(lang, "noTeacher")}</SelectItem>
+                  {teachers.map((teacher) => (
+                    <SelectItem key={teacher.id} value={String(teacher.id)} data-testid={`option-teacher-${teacher.id}`}>
+                      {teacher.firstName} {teacher.lastName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="password">{t(lang, "password")}</Label>
             <div className="relative">

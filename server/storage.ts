@@ -3,8 +3,10 @@ import { eq, sql, desc, and, inArray, asc, ne } from "drizzle-orm";
 import {
   users, chapters, lessons, questions,
   quizResults, quizAnswers, userLessonProgress, siteSettings,
+  teacherStudents, teacherNotifications, teacherMessages,
   type User, type InsertUser, type Chapter, type Lesson,
   type Question, type QuizResult, type QuizAnswer, type SiteSetting,
+  type TeacherStudent, type TeacherNotification, type TeacherMessage,
 } from "@shared/schema";
 import bcrypt from "bcryptjs";
 
@@ -13,7 +15,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; profileImageUrl?: string | null; languagePreference?: string }): Promise<User | undefined>;
+  updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; phone?: string; profileImageUrl?: string | null; languagePreference?: string }): Promise<User | undefined>;
   updateUserPassword(id: number, hashedPassword: string): Promise<void>;
   getAllChapters(): Promise<Chapter[]>;
   getChapter(id: number): Promise<Chapter | undefined>;
@@ -56,6 +58,22 @@ export interface IStorage {
   getGlobalStats(): Promise<any>;
   getMostWrongQuestions(limit?: number): Promise<any[]>;
   seedDatabase(): Promise<void>;
+  getTeachers(): Promise<User[]>;
+  getTeacherStudents(teacherId: number): Promise<any[]>;
+  getPendingRequests(teacherId: number): Promise<any[]>;
+  createEnrollmentRequest(teacherId: number, studentId: number): Promise<TeacherStudent>;
+  updateEnrollmentStatus(id: number, status: string, teacherId?: number): Promise<TeacherStudent | undefined>;
+  getTeacherStudentByIds(teacherId: number, studentId: number): Promise<TeacherStudent | undefined>;
+  removeStudent(teacherId: number, studentId: number): Promise<void>;
+  toggleExamReady(teacherId: number, studentId: number): Promise<TeacherStudent | undefined>;
+  getTeacherNotifications(teacherId: number): Promise<TeacherNotification[]>;
+  createTeacherNotification(teacherId: number, studentId: number, type: string, message: string): Promise<TeacherNotification>;
+  markNotificationRead(id: number, teacherId: number): Promise<void>;
+  getTeacherMessages(teacherId: number, studentId: number): Promise<TeacherMessage[]>;
+  sendTeacherMessage(teacherId: number, studentId: number, senderRole: string, message: string): Promise<TeacherMessage>;
+  getStudentTeacher(studentId: number): Promise<User | undefined>;
+  getStudentMessagesForStudent(studentId: number): Promise<TeacherMessage[]>;
+  getUnreadNotificationCount(teacherId: number): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -84,11 +102,12 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; profileImageUrl?: string | null; languagePreference?: string }): Promise<User | undefined> {
+  async updateUserProfile(id: number, data: { firstName?: string; lastName?: string; email?: string; phone?: string; profileImageUrl?: string | null; languagePreference?: string }): Promise<User | undefined> {
     const updates: Record<string, any> = {};
     if (data.firstName !== undefined) updates.firstName = data.firstName;
     if (data.lastName !== undefined) updates.lastName = data.lastName;
     if (data.email !== undefined) updates.email = data.email;
+    if (data.phone !== undefined) updates.phone = data.phone;
     if (data.profileImageUrl !== undefined) updates.profileImageUrl = data.profileImageUrl;
     if (data.languagePreference !== undefined) updates.languagePreference = data.languagePreference;
     if (Object.keys(updates).length === 0) return this.getUser(id);
@@ -535,6 +554,124 @@ export class DatabaseStorage implements IStorage {
     ];
 
     await db.insert(questions).values(questionsData);
+  }
+
+  async getTeachers(): Promise<User[]> {
+    return db.select().from(users).where(eq(users.role, "teacher")).orderBy(users.firstName);
+  }
+
+  async getTeacherStudents(teacherId: number): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT ts.id as "tsId", ts.status, ts.exam_ready as "examReady", ts.created_at as "enrolledAt",
+             u.id, u.username, u.email, u.first_name as "firstName", u.last_name as "lastName",
+             u.phone, u.profile_image_url as "profileImageUrl", u.created_at as "createdAt",
+             (SELECT MAX(qr.created_at) FROM quiz_results qr WHERE qr.user_id = u.id) as "lastQuizAt",
+             (SELECT COUNT(*)::int FROM quiz_results qr WHERE qr.user_id = u.id) as "totalQuizzes",
+             (SELECT COALESCE(AVG(qr.score * 100.0 / NULLIF(qr.total, 0)), 0)::int FROM quiz_results qr WHERE qr.user_id = u.id) as "avgScore"
+      FROM teacher_students ts
+      JOIN users u ON ts.student_id = u.id
+      WHERE ts.teacher_id = ${teacherId} AND ts.status = 'accepted'
+      ORDER BY u.first_name, u.last_name
+    `);
+    return result.rows as any[];
+  }
+
+  async getPendingRequests(teacherId: number): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT ts.id as "tsId", ts.created_at as "requestedAt",
+             u.id, u.username, u.email, u.first_name as "firstName", u.last_name as "lastName", u.phone
+      FROM teacher_students ts
+      JOIN users u ON ts.student_id = u.id
+      WHERE ts.teacher_id = ${teacherId} AND ts.status = 'pending'
+      ORDER BY ts.created_at DESC
+    `);
+    return result.rows as any[];
+  }
+
+  async createEnrollmentRequest(teacherId: number, studentId: number): Promise<TeacherStudent> {
+    const result = await db.insert(teacherStudents).values({ teacherId, studentId, status: "pending" }).returning();
+    return result[0];
+  }
+
+  async updateEnrollmentStatus(id: number, status: string, teacherId?: number): Promise<TeacherStudent | undefined> {
+    const conditions = [eq(teacherStudents.id, id)];
+    if (teacherId !== undefined) {
+      conditions.push(eq(teacherStudents.teacherId, teacherId));
+    }
+    const result = await db.update(teacherStudents).set({ status }).where(and(...conditions)).returning();
+    return result[0];
+  }
+
+  async getTeacherStudentByIds(teacherId: number, studentId: number): Promise<TeacherStudent | undefined> {
+    const result = await db.select().from(teacherStudents)
+      .where(and(eq(teacherStudents.teacherId, teacherId), eq(teacherStudents.studentId, studentId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async removeStudent(teacherId: number, studentId: number): Promise<void> {
+    await db.delete(teacherStudents)
+      .where(and(eq(teacherStudents.teacherId, teacherId), eq(teacherStudents.studentId, studentId)));
+  }
+
+  async toggleExamReady(teacherId: number, studentId: number): Promise<TeacherStudent | undefined> {
+    const existing = await this.getTeacherStudentByIds(teacherId, studentId);
+    if (!existing) return undefined;
+    const result = await db.update(teacherStudents)
+      .set({ examReady: !existing.examReady })
+      .where(and(eq(teacherStudents.teacherId, teacherId), eq(teacherStudents.studentId, studentId)))
+      .returning();
+    return result[0];
+  }
+
+  async getTeacherNotifications(teacherId: number): Promise<TeacherNotification[]> {
+    return db.select().from(teacherNotifications)
+      .where(eq(teacherNotifications.teacherId, teacherId))
+      .orderBy(desc(teacherNotifications.createdAt));
+  }
+
+  async createTeacherNotification(teacherId: number, studentId: number, type: string, message: string): Promise<TeacherNotification> {
+    const result = await db.insert(teacherNotifications).values({ teacherId, studentId, type, message }).returning();
+    return result[0];
+  }
+
+  async markNotificationRead(id: number, teacherId: number): Promise<void> {
+    await db.update(teacherNotifications)
+      .set({ isRead: true })
+      .where(and(eq(teacherNotifications.id, id), eq(teacherNotifications.teacherId, teacherId)));
+  }
+
+  async getTeacherMessages(teacherId: number, studentId: number): Promise<TeacherMessage[]> {
+    return db.select().from(teacherMessages)
+      .where(and(eq(teacherMessages.teacherId, teacherId), eq(teacherMessages.studentId, studentId)))
+      .orderBy(asc(teacherMessages.createdAt));
+  }
+
+  async sendTeacherMessage(teacherId: number, studentId: number, senderRole: string, message: string): Promise<TeacherMessage> {
+    const result = await db.insert(teacherMessages).values({ teacherId, studentId, senderRole, message }).returning();
+    return result[0];
+  }
+
+  async getStudentTeacher(studentId: number): Promise<User | undefined> {
+    const result = await db.execute(sql`
+      SELECT u.* FROM users u
+      JOIN teacher_students ts ON ts.teacher_id = u.id
+      WHERE ts.student_id = ${studentId} AND ts.status = 'accepted'
+      LIMIT 1
+    `);
+    return result.rows[0] as User | undefined;
+  }
+
+  async getStudentMessagesForStudent(studentId: number): Promise<TeacherMessage[]> {
+    return db.select().from(teacherMessages)
+      .where(eq(teacherMessages.studentId, studentId))
+      .orderBy(asc(teacherMessages.createdAt));
+  }
+
+  async getUnreadNotificationCount(teacherId: number): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)::int` }).from(teacherNotifications)
+      .where(and(eq(teacherNotifications.teacherId, teacherId), eq(teacherNotifications.isRead, false)));
+    return result[0]?.count ?? 0;
   }
 }
 

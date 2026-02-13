@@ -47,7 +47,7 @@ export async function registerRoutes(
 
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const { username, email, password, firstName, lastName, languagePreference } = req.body;
+      const { username, email, password, firstName, lastName, languagePreference, phone, teacherId } = req.body;
       if (!username || !email || !password) {
         return res.status(400).json({ message: "Missing fields" });
       }
@@ -75,6 +75,7 @@ export async function registerRoutes(
       const profileData: Record<string, any> = {};
       if (firstName) profileData.firstName = firstName;
       if (lastName) profileData.lastName = lastName;
+      if (phone) profileData.phone = phone;
       if (languagePreference === "ar" || languagePreference === "it") {
         profileData.languagePreference = languagePreference;
       }
@@ -83,11 +84,27 @@ export async function registerRoutes(
         const updated = await storage.updateUserProfile(user.id, profileData);
         if (updated) {
           req.session.userId = updated.id;
+          if (teacherId) {
+            const teacher = await storage.getUser(teacherId);
+            if (teacher && teacher.role === "teacher") {
+              await storage.createEnrollmentRequest(teacherId, updated.id);
+              await storage.createTeacherNotification(teacherId, updated.id, "enrollment_request",
+                `${updated.firstName || updated.username} ${updated.lastName || ""} vuole iscriversi come tuo studente.`);
+            }
+          }
           const { password: _, ...safeUser } = updated;
           return res.json(safeUser);
         }
       }
       req.session.userId = user.id;
+      if (teacherId) {
+        const teacher = await storage.getUser(teacherId);
+        if (teacher && teacher.role === "teacher") {
+          await storage.createEnrollmentRequest(teacherId, user.id);
+          await storage.createTeacherNotification(teacherId, user.id, "enrollment_request",
+            `${user.firstName || user.username} ${user.lastName || ""} vuole iscriversi come tuo studente.`);
+        }
+      }
       const { password: _, ...safeUser } = user;
       res.json(safeUser);
     } catch (err: any) {
@@ -894,6 +911,194 @@ export async function registerRoutes(
         await storage.setSetting(key, value);
       }
       res.json({ ok: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Teacher routes
+  async function requireTeacher(req: Request, res: Response, next: Function) {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    const user = await storage.getUser(req.session.userId);
+    if (!user || user.role !== "teacher") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    next();
+  }
+
+  app.get("/api/teachers", async (_req: Request, res: Response) => {
+    try {
+      const teachers = await storage.getTeachers();
+      const safe = teachers.map(t => ({
+        id: t.id,
+        firstName: t.firstName,
+        lastName: t.lastName,
+        email: t.email,
+      }));
+      res.json(safe);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/teacher/students", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const students = await storage.getTeacherStudents(req.session.userId!);
+      res.json(students);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/teacher/pending", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const pending = await storage.getPendingRequests(req.session.userId!);
+      res.json(pending);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/teacher/enrollment/:id/accept", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const result = await storage.updateEnrollmentStatus(id, "accepted", req.session.userId!);
+      if (!result) return res.status(404).json({ message: "Request not found or not yours" });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/teacher/enrollment/:id/reject", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const result = await storage.updateEnrollmentStatus(id, "rejected", req.session.userId!);
+      if (!result) return res.status(404).json({ message: "Request not found or not yours" });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/teacher/students/:studentId", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      await storage.removeStudent(req.session.userId!, studentId);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/teacher/students/:studentId/exam-ready", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      const result = await storage.toggleExamReady(req.session.userId!, studentId);
+      if (!result) return res.status(404).json({ message: "Student not found" });
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/teacher/students/:studentId/progress", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      const ts = await storage.getTeacherStudentByIds(req.session.userId!, studentId);
+      if (!ts || ts.status !== "accepted") return res.status(403).json({ message: "Not your student" });
+      const progress = await storage.getUserProgress(studentId);
+      const quizResults = await storage.getQuizResults(studentId, 20);
+      const errors = await storage.getUserErrors(studentId, 10);
+      res.json({ progress, quizResults, errors });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/teacher/notifications", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const notifications = await storage.getTeacherNotifications(req.session.userId!);
+      res.json(notifications);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/teacher/notifications/count", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const count = await storage.getUnreadNotificationCount(req.session.userId!);
+      res.json({ count });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/teacher/notifications/:id/read", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.markNotificationRead(id, req.session.userId!);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/teacher/messages/:studentId", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      const ts = await storage.getTeacherStudentByIds(req.session.userId!, studentId);
+      if (!ts || ts.status !== "accepted") return res.status(403).json({ message: "Not your student" });
+      const messages = await storage.getTeacherMessages(req.session.userId!, studentId);
+      res.json(messages);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/teacher/messages/:studentId", requireTeacher, async (req: Request, res: Response) => {
+    try {
+      const studentId = parseInt(req.params.studentId);
+      const { message } = req.body;
+      if (!message?.trim()) return res.status(400).json({ message: "Message required" });
+      const ts = await storage.getTeacherStudentByIds(req.session.userId!, studentId);
+      if (!ts || ts.status !== "accepted") return res.status(403).json({ message: "Not your student" });
+      const msg = await storage.sendTeacherMessage(req.session.userId!, studentId, "teacher", message.trim());
+      res.json(msg);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/student/messages", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const messages = await storage.getStudentMessagesForStudent(req.session.userId!);
+      res.json(messages);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/student/messages", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { message } = req.body;
+      if (!message?.trim()) return res.status(400).json({ message: "Message required" });
+      const teacher = await storage.getStudentTeacher(req.session.userId!);
+      if (!teacher) return res.status(404).json({ message: "No teacher assigned" });
+      const msg = await storage.sendTeacherMessage(teacher.id, req.session.userId!, "student", message.trim());
+      res.json(msg);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/student/teacher", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const teacher = await storage.getStudentTeacher(req.session.userId!);
+      if (!teacher) return res.json(null);
+      res.json({ id: teacher.id, firstName: teacher.firstName, lastName: teacher.lastName, email: teacher.email });
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }

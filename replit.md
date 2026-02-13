@@ -11,9 +11,9 @@ Bilingual (Italian/Arabic) web application for Italian driving license (Patente 
 - **Routing**: wouter (frontend), Express routes (backend)
 
 ## Key Files
-- `shared/schema.ts` - Database schema (users, chapters, lessons, questions, quiz_results, quiz_answers, user_lesson_progress, site_settings)
-- `server/routes.ts` - All API endpoints (auth, chapters, lessons, quiz, dashboard, profile, admin)
-- `server/storage.ts` - Database CRUD operations + seed data + admin operations
+- `shared/schema.ts` - Database schema (users, chapters, lessons, questions, quiz_results, quiz_answers, user_lesson_progress, site_settings, teacher_students, teacher_notifications, teacher_messages)
+- `server/routes.ts` - All API endpoints (auth, chapters, lessons, quiz, dashboard, profile, admin, teacher)
+- `server/storage.ts` - Database CRUD operations + seed data + admin operations + teacher operations
 - `server/db.ts` - Database connection
 - `client/src/App.tsx` - Main app with routing + Footer
 - `client/src/lib/i18n.ts` - Translations (Italian/Arabic)
@@ -105,6 +105,47 @@ Tabs:
 - Quiz format: true/false with 30 questions per quiz
 - Pass threshold: 87% (4 errors max out of 30)
 - Bilingual: Italian primary, Arabic secondary with full RTL
+
+## Teacher System
+- Teachers created by admin (role: "teacher") via admin panel
+- Students select teacher during registration; creates pending enrollment request
+- Teacher dashboard (/teacher): manage students, view pending requests, messaging, notifications
+- Enrollment workflow: pending -> accepted/rejected by teacher
+- Exam readiness: teacher can toggle student's exam-ready status
+- Bidirectional messaging between teacher and accepted students
+- Teacher notifications for enrollment requests
+- Student can view their teacher and send messages
+
+### Teacher API Routes
+- GET /api/teachers - Public list of teachers (for registration selector)
+- GET /api/teacher/students - Teacher's accepted students with stats
+- GET /api/teacher/pending - Pending enrollment requests
+- PUT /api/teacher/enrollment/:id/accept - Accept enrollment (ownership verified)
+- PUT /api/teacher/enrollment/:id/reject - Reject enrollment (ownership verified)
+- DELETE /api/teacher/students/:studentId - Remove student
+- PUT /api/teacher/students/:studentId/exam-ready - Toggle exam readiness
+- GET /api/teacher/students/:studentId/progress - View student progress/quiz history
+- GET /api/teacher/notifications - Teacher notifications
+- GET /api/teacher/notifications/count - Unread notification count
+- PUT /api/teacher/notifications/:id/read - Mark notification read
+- GET/POST /api/teacher/messages/:studentId - Teacher-student messages
+- GET /api/student/messages - Student's messages with teacher
+- POST /api/student/messages - Student sends message to teacher
+- GET /api/student/teacher - Get student's assigned teacher
+
+### Teacher Database Tables
+- teacher_students: id, teacherId, studentId, status (pending/accepted/rejected), examReady, createdAt
+- teacher_notifications: id, teacherId, studentId, type, message, isRead, createdAt
+- teacher_messages: id, teacherId, studentId, senderRole (teacher/student), message, isRead, createdAt
+
+## Recent Changes (2026-02-13)
+- Added complete teacher management system (schema, storage, routes, UI)
+- Phone field added to users table and registration form
+- Teacher selector on registration page with enrollment request workflow
+- Teacher dashboard page with student management, messaging, notifications
+- Admin panel: teacher role option in user creation and editing
+- Navbar shows "I miei studenti" link for teacher accounts
+- i18n: Added teacher-related translations in Italian and Arabic
 
 ## Recent Changes (2026-02-12)
 - Enhanced admin user management: edit user details (username, email, firstName, lastName, role), create new users, admin password reset
