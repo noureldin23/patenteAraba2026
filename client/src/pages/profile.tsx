@@ -46,7 +46,6 @@ export default function ProfilePage() {
 
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
-  const [email, setEmail] = useState(user?.email || "");
   const [profileSaving, setProfileSaving] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -76,7 +75,7 @@ export default function ProfilePage() {
   async function handleProfileSave() {
     setProfileSaving(true);
     try {
-      await apiRequest("PUT", "/api/profile", { firstName, lastName, email });
+      await apiRequest("PUT", "/api/profile", { firstName, lastName });
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
       toast({ title: t(lang, "profileUpdated") });
     } catch (err: any) {
@@ -244,15 +243,8 @@ export default function ProfilePage() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="email">{t(lang, "email")}</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t(lang, "email")}
-              data-testid="input-email"
-            />
+            <Label>{t(lang, "email")}</Label>
+            <Input value={user.email || ""} disabled data-testid="input-email-disabled" />
           </div>
           <div className="space-y-2">
             <Label>{t(lang, "username")}</Label>

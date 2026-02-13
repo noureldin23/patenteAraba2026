@@ -51,8 +51,14 @@ export async function registerRoutes(
       if (!username || !email || !password) {
         return res.status(400).json({ message: "Missing fields" });
       }
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ message: "Invalid email format", code: "INVALID_EMAIL" });
+      }
+      if (password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
+      }
+      if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+        return res.status(400).json({ message: "Password must contain uppercase, lowercase, number, and special character" });
       }
 
       const existingUsername = await storage.getUserByUsername(username);
@@ -405,14 +411,10 @@ export async function registerRoutes(
 
   app.put("/api/profile", requireAuth, async (req: Request, res: Response) => {
     try {
-      const { firstName, lastName, email, languagePreference } = req.body;
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return res.status(400).json({ message: "Invalid email format" });
-      }
+      const { firstName, lastName, languagePreference } = req.body;
       const profileData: Record<string, any> = {};
       if (firstName !== undefined) profileData.firstName = firstName;
       if (lastName !== undefined) profileData.lastName = lastName;
-      if (email !== undefined) profileData.email = email;
       if (languagePreference === "ar" || languagePreference === "it") {
         profileData.languagePreference = languagePreference;
       }
@@ -615,8 +617,11 @@ export async function registerRoutes(
       if (!username || !email || !password) {
         return res.status(400).json({ message: "Username, email, and password are required" });
       }
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      if (password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
+      }
+      if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+        return res.status(400).json({ message: "Password must contain uppercase, lowercase, number, and special character" });
       }
       const existingUsername = await storage.getUserByUsername(username);
       if (existingUsername) return res.status(409).json({ message: "Username already taken" });

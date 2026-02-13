@@ -27,14 +27,19 @@ export default function RegisterPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [usernameError, setUsernameError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pwCriteria = [
-    { key: "len", met: password.length >= 6, it: "Almeno 6 caratteri", ar: "6 أحرف على الأقل" },
+    { key: "len", met: password.length >= 8, it: "Almeno 8 caratteri", ar: "8 أحرف على الأقل" },
     { key: "upper", met: /[A-Z]/.test(password), it: "Una lettera maiuscola", ar: "حرف كبير واحد" },
     { key: "lower", met: /[a-z]/.test(password), it: "Una lettera minuscola", ar: "حرف صغير واحد" },
     { key: "num", met: /[0-9]/.test(password), it: "Un numero", ar: "رقم واحد" },
+    { key: "special", met: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password), it: "Un carattere speciale (@, !, #...)", ar: "حرف خاص (@، !، #...)" },
   ];
+  const allPwMet = pwCriteria.every((c) => c.met);
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
   const initials = `${(firstName || "")[0] || ""}${(lastName || "")[0] || ""}`.toUpperCase() || username.slice(0, 2).toUpperCase();
 
@@ -56,6 +61,8 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setUsernameError("");
+    setEmailError("");
     try {
       await register(username, email, password, firstName, lastName, selectedLang);
 
@@ -85,18 +92,18 @@ export default function RegisterPage() {
 
       setLocation("/");
     } catch (err: any) {
-      let description = lang === "ar" ? "حاول مرة أخرى" : "Riprova";
       const msg = err.message || "";
       if (msg.includes("USERNAME_TAKEN") || msg.includes("Username already exists")) {
-        description = lang === "ar" ? "اسم المستخدم مستخدم بالفعل" : "Nome utente già in uso";
+        setUsernameError(lang === "ar" ? "اسم المستخدم مستخدم بالفعل" : "Nome utente già in uso");
       } else if (msg.includes("EMAIL_TAKEN") || msg.includes("Email already registered") || msg.includes("users_email_unique")) {
-        description = lang === "ar" ? "البريد الإلكتروني مسجل بالفعل" : "Email già registrata";
+        setEmailError(lang === "ar" ? "البريد الإلكتروني مسجل بالفعل" : "Email già registrata");
+      } else {
+        toast({
+          variant: "destructive",
+          title: lang === "ar" ? "خطأ في التسجيل" : "Errore di registrazione",
+          description: lang === "ar" ? "حاول مرة أخرى" : "Riprova",
+        });
       }
-      toast({
-        variant: "destructive",
-        title: lang === "ar" ? "خطأ في التسجيل" : "Errore di registrazione",
-        description,
-      });
     } finally {
       setLoading(false);
     }
@@ -194,10 +201,14 @@ export default function RegisterPage() {
             <Input
               id="username"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => { setUsername(e.target.value); setUsernameError(""); }}
               required
+              className={usernameError ? "border-destructive" : ""}
               data-testid="input-username"
             />
+            {usernameError && (
+              <p className="text-sm text-destructive" data-testid="text-username-error">{usernameError}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">{t(lang, "email")}</Label>
@@ -205,10 +216,14 @@ export default function RegisterPage() {
               id="email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setEmailError(""); }}
               required
+              className={emailError ? "border-destructive" : ""}
               data-testid="input-email"
             />
+            {emailError && (
+              <p className="text-sm text-destructive" data-testid="text-email-error">{emailError}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t(lang, "password")}</Label>
@@ -243,7 +258,12 @@ export default function RegisterPage() {
               </ul>
             )}
           </div>
-          <Button type="submit" className="w-full" disabled={loading} data-testid="button-submit-register">
+          {email && !emailValid && (
+            <p className="text-sm text-destructive" data-testid="text-email-invalid">
+              {lang === "ar" ? "البريد الإلكتروني غير صالح" : "Email non valida"}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={loading || !allPwMet || !emailValid || !username || !email} data-testid="button-submit-register">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t(lang, "register")}
           </Button>
         </form>
