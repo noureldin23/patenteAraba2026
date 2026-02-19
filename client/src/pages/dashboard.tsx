@@ -148,7 +148,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3">
           {readinessIcon[data.readiness.status]}
           <div>
-            <h3 className="font-semibold">{t(lang, "examReadiness")}: {readinessLabel[data.readiness.status]}</h3>
+            <h3 className="font-semibold">{readinessLabel[data.readiness.status]}</h3>
             <p className="text-sm mt-1">
               {lang === "ar" ? data.readiness.messageAr : data.readiness.message}
             </p>
