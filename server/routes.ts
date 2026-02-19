@@ -933,6 +933,7 @@ export async function registerRoutes(
       const teachers = await storage.getTeachers();
       const safe = teachers.map(t => ({
         id: t.id,
+        username: t.username,
         firstName: t.firstName,
         lastName: t.lastName,
         email: t.email,

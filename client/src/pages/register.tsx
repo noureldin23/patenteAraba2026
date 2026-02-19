@@ -35,7 +35,7 @@ export default function RegisterPage() {
   const [emailError, setEmailError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: teachers = [] } = useQuery<{ id: number; firstName: string; lastName: string; email: string }[]>({
+  const { data: teachers = [] } = useQuery<{ id: number; username: string; firstName: string; lastName: string; email: string }[]>({
     queryKey: ["/api/teachers"],
   });
 
@@ -256,7 +256,7 @@ export default function RegisterPage() {
                   <SelectItem value="none">{t(lang, "noTeacher")}</SelectItem>
                   {teachers.map((teacher) => (
                     <SelectItem key={teacher.id} value={String(teacher.id)} data-testid={`option-teacher-${teacher.id}`}>
-                      {teacher.firstName || teacher.lastName ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() : teacher.email}
+                      {teacher.firstName || teacher.lastName ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() : teacher.username}
                     </SelectItem>
                   ))}
                 </SelectContent>
