@@ -68,6 +68,9 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firstName.trim() || !lastName.trim()) {
+      return;
+    }
     setLoading(true);
     setUsernameError("");
     setEmailError("");
@@ -185,24 +188,30 @@ export default function RegisterPage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="firstName">{t(lang, "firstName")}</Label>
+              <Label htmlFor="firstName">{t(lang, "firstName")} *</Label>
               <Input
                 id="firstName"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 placeholder={t(lang, "firstName")}
+                required
+                className={!firstName.trim() && username ? "border-destructive" : ""}
                 data-testid="input-register-first-name"
               />
+              {!firstName.trim() && username && <p className="text-xs text-destructive">{lang === "ar" ? "الاسم مطلوب" : "Nome obbligatorio"}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="lastName">{t(lang, "lastName")}</Label>
+              <Label htmlFor="lastName">{t(lang, "lastName")} *</Label>
               <Input
                 id="lastName"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 placeholder={t(lang, "lastName")}
+                required
+                className={!lastName.trim() && username ? "border-destructive" : ""}
                 data-testid="input-register-last-name"
               />
+              {!lastName.trim() && username && <p className="text-xs text-destructive">{lang === "ar" ? "الكنية مطلوبة" : "Cognome obbligatorio"}</p>}
             </div>
           </div>
           <div className="space-y-2">
