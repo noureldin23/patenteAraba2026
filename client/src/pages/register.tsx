@@ -256,7 +256,7 @@ export default function RegisterPage() {
                   <SelectItem value="none">{t(lang, "noTeacher")}</SelectItem>
                   {teachers.map((teacher) => (
                     <SelectItem key={teacher.id} value={String(teacher.id)} data-testid={`option-teacher-${teacher.id}`}>
-                      {teacher.firstName} {teacher.lastName}
+                      {teacher.firstName || teacher.lastName ? `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() : teacher.email}
                     </SelectItem>
                   ))}
                 </SelectContent>
