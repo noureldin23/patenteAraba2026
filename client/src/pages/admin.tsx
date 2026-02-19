@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Users, BookOpen, GraduationCap, HelpCircle, BarChart3, Settings, Plus, Pencil, Trash2, Shield, Ban, FileText, Loader2, Upload, X, Image, Video, Key, UserPlus, Palette, RotateCcw } from "lucide-react";
+import { Users, BookOpen, GraduationCap, HelpCircle, BarChart3, Settings, Plus, Pencil, Trash2, Shield, Ban, FileText, Loader2, Upload, X, Image, Video, Key, UserPlus, Palette, RotateCcw, Eye, EyeOff } from "lucide-react";
 
 interface AdminStats {
   totalUsers: number;
@@ -728,6 +728,8 @@ function UsersTab() {
   const [editForm, setEditForm] = useState({ username: "", email: "", firstName: "", lastName: "", role: "user" });
   const [createForm, setCreateForm] = useState({ username: "", email: "", password: "", firstName: "", lastName: "", role: "user" });
   const [newPassword, setNewPassword] = useState("");
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const { toast } = useToast();
   const { data: users = [], isLoading } = useQuery<User[]>({ queryKey: ["/api/admin/users"] });
   const { data: resetRequests = [] } = useQuery<any[]>({ queryKey: ["/api/admin/reset-requests"] });
@@ -947,7 +949,12 @@ function UsersTab() {
             </div>
             <div className="grid gap-2">
               <Label>Password</Label>
-              <Input data-testid="input-create-user-password" type="password" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} />
+              <div className="relative flex items-center">
+                <Input data-testid="input-create-user-password" type={showCreatePassword ? "text" : "password"} value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="pr-10" />
+                <button type="button" className="absolute right-2 text-muted-foreground hover:text-foreground transition-colors p-1" onClick={() => setShowCreatePassword(!showCreatePassword)} tabIndex={-1} data-testid="button-toggle-create-password">
+                  {showCreatePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
@@ -994,7 +1001,12 @@ function UsersTab() {
             </p>
             <div className="grid gap-2">
               <Label>Nuova password</Label>
-              <Input data-testid="input-reset-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimo 6 caratteri" />
+              <div className="relative flex items-center">
+                <Input data-testid="input-reset-password" type={showResetPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimo 6 caratteri" className="pr-10" />
+                <button type="button" className="absolute right-2 text-muted-foreground hover:text-foreground transition-colors p-1" onClick={() => setShowResetPassword(!showResetPassword)} tabIndex={-1} data-testid="button-toggle-reset-password">
+                  {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
           <DialogFooter>
