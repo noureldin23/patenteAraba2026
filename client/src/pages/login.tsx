@@ -60,7 +60,7 @@ export default function LoginPage() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t(lang, "password")}</Label>
-            <div className="relative">
+            <div className="relative flex items-center">
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
@@ -70,17 +70,15 @@ export default function LoginPage() {
                 className="pr-10"
                 data-testid="input-password"
               />
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="absolute top-0 h-full right-0"
+                className="absolute right-2 text-muted-foreground hover:text-foreground transition-colors p-1"
                 onClick={() => setShowPassword(!showPassword)}
                 tabIndex={-1}
                 data-testid="button-toggle-password"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </Button>
+              </button>
             </div>
           </div>
           <Button type="submit" className="w-full" disabled={loading} data-testid="button-submit-login">
