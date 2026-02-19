@@ -947,20 +947,28 @@ function UsersTab() {
             </div>
             <div className="grid gap-2">
               <Label>Email</Label>
-              <Input data-testid="input-create-user-email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className={createFormTouched && !createForm.email.trim() ? "border-destructive" : ""} />
+              <Input data-testid="input-create-user-email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className={createFormTouched && (!createForm.email.trim() || (createForm.email.trim() && !createForm.email.includes("@"))) ? "border-destructive" : ""} />
               {createFormTouched && !createForm.email.trim() && <p className="text-xs text-destructive">Email obbligatoria</p>}
               {createFormTouched && createForm.email.trim() && !createForm.email.includes("@") && <p className="text-xs text-destructive">Email non valida</p>}
             </div>
             <div className="grid gap-2">
               <Label>Password</Label>
               <div className="relative flex items-center">
-                <Input data-testid="input-create-user-password" type={showCreatePassword ? "text" : "password"} value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className={`pr-10 ${createFormTouched && createForm.password.length < 6 ? "border-destructive" : ""}`} />
+                <Input data-testid="input-create-user-password" type={showCreatePassword ? "text" : "password"} value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className={`pr-10 ${createFormTouched && createForm.password && (createForm.password.length < 8 || !/[A-Z]/.test(createForm.password) || !/[a-z]/.test(createForm.password) || !/[0-9]/.test(createForm.password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(createForm.password)) ? "border-destructive" : ""} ${createFormTouched && !createForm.password ? "border-destructive" : ""}`} />
                 <button type="button" className="absolute right-2 text-muted-foreground hover:text-foreground transition-colors p-1" onClick={() => setShowCreatePassword(!showCreatePassword)} tabIndex={-1} data-testid="button-toggle-create-password">
                   {showCreatePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               {createFormTouched && !createForm.password && <p className="text-xs text-destructive">Password obbligatoria</p>}
-              {createFormTouched && createForm.password && createForm.password.length < 6 && <p className="text-xs text-destructive">La password deve avere almeno 6 caratteri</p>}
+              {createFormTouched && createForm.password && (
+                <div className="space-y-1">
+                  {createForm.password.length < 8 && <p className="text-xs text-destructive">Minimo 8 caratteri</p>}
+                  {!/[A-Z]/.test(createForm.password) && <p className="text-xs text-destructive">Deve contenere almeno una lettera maiuscola</p>}
+                  {!/[a-z]/.test(createForm.password) && <p className="text-xs text-destructive">Deve contenere almeno una lettera minuscola</p>}
+                  {!/[0-9]/.test(createForm.password) && <p className="text-xs text-destructive">Deve contenere almeno un numero</p>}
+                  {!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(createForm.password) && <p className="text-xs text-destructive">Deve contenere almeno un carattere speciale (!@#$...)</p>}
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
@@ -990,7 +998,9 @@ function UsersTab() {
             <Button variant="outline" onClick={() => { setCreateDialogOpen(false); setCreateFormTouched(false); }}>Annulla</Button>
             <Button data-testid="button-save-create-user" onClick={() => {
               setCreateFormTouched(true);
-              if (createForm.username.trim() && createForm.email.trim() && createForm.email.includes("@") && createForm.password.length >= 6) {
+              const p = createForm.password;
+              const passwordValid = p.length >= 8 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(p);
+              if (createForm.username.trim() && createForm.email.trim() && createForm.email.includes("@") && passwordValid) {
                 createMutation.mutate(createForm);
               }
             }} disabled={createMutation.isPending}>
@@ -1013,11 +1023,12 @@ function UsersTab() {
             <div className="grid gap-2">
               <Label>Nuova password</Label>
               <div className="relative flex items-center">
-                <Input data-testid="input-reset-password" type={showResetPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimo 6 caratteri" className="pr-10" />
+                <Input data-testid="input-reset-password" type={showResetPassword ? "text" : "password"} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimo 6 caratteri" className={`pr-10 ${newPassword && newPassword.length < 6 ? "border-destructive" : ""}`} />
                 <button type="button" className="absolute right-2 text-muted-foreground hover:text-foreground transition-colors p-1" onClick={() => setShowResetPassword(!showResetPassword)} tabIndex={-1} data-testid="button-toggle-reset-password">
                   {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {newPassword && newPassword.length < 6 && <p className="text-xs text-destructive">La password deve avere almeno 6 caratteri</p>}
             </div>
           </div>
           <DialogFooter>
