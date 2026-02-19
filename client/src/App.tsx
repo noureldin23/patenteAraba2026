@@ -23,6 +23,7 @@ import { PrivacyPage, TermsPage, CookiePage } from "@/pages/legal";
 import AdminPage from "@/pages/admin";
 import ForgotPasswordPage from "@/pages/forgot-password";
 import TeacherPage from "@/pages/teacher";
+import SelectTeacherPage from "@/pages/select-teacher";
 
 function LanguageSync() {
   const { user } = useAuth();
@@ -62,6 +63,7 @@ function Router() {
       <Route path="/admin" component={AdminPage} />
       <Route path="/forgot-password" component={ForgotPasswordPage} />
       <Route path="/teacher" component={TeacherPage} />
+      <Route path="/select-teacher" component={SelectTeacherPage} />
       <Route component={NotFound} />
     </Switch>
   );

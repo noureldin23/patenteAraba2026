@@ -151,6 +151,16 @@ export function Navbar() {
                     <User className="w-4 h-4" />
                     {t(lang, "profile")}
                   </DropdownMenuItem>
+                  {user.role !== "admin" && user.role !== "teacher" && (
+                    <DropdownMenuItem
+                      onClick={() => setLocation("/select-teacher")}
+                      className="gap-2 cursor-pointer"
+                      data-testid="menu-select-teacher"
+                    >
+                      <GraduationCap className="w-4 h-4" />
+                      {t(lang, "selectTeacher")}
+                    </DropdownMenuItem>
+                  )}
                   {user.role === "teacher" && (
                     <DropdownMenuItem
                       onClick={() => setLocation("/teacher")}
@@ -232,16 +242,31 @@ export function Navbar() {
             </Link>
           ))}
           {user && (
-            <Link href="/profile" onClick={() => setMobileOpen(false)}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start gap-2"
-              >
-                <User className="w-4 h-4" />
-                {t(lang, "profile")}
-              </Button>
-            </Link>
+            <>
+              <Link href="/profile" onClick={() => setMobileOpen(false)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start gap-2"
+                >
+                  <User className="w-4 h-4" />
+                  {t(lang, "profile")}
+                </Button>
+              </Link>
+              {user.role !== "admin" && user.role !== "teacher" && (
+                <Link href="/select-teacher" onClick={() => setMobileOpen(false)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-start gap-2"
+                    data-testid="link-mobile-select-teacher"
+                  >
+                    <GraduationCap className="w-4 h-4" />
+                    {t(lang, "selectTeacher")}
+                  </Button>
+                </Link>
+              )}
+            </>
           )}
           {!user && (
             <>

@@ -74,6 +74,8 @@ export interface IStorage {
   getStudentTeacher(studentId: number): Promise<User | undefined>;
   getStudentMessagesForStudent(studentId: number): Promise<TeacherMessage[]>;
   getUnreadNotificationCount(teacherId: number): Promise<number>;
+  getTeachersWithStudentCounts(): Promise<any[]>;
+  changeStudentTeacher(studentId: number, newTeacherId: number): Promise<TeacherStudent>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -672,6 +674,25 @@ export class DatabaseStorage implements IStorage {
     const result = await db.select({ count: sql<number>`count(*)::int` }).from(teacherNotifications)
       .where(and(eq(teacherNotifications.teacherId, teacherId), eq(teacherNotifications.isRead, false)));
     return result[0]?.count ?? 0;
+  }
+
+  async getTeachersWithStudentCounts(): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT u.id, u.username, u.first_name, u.last_name, u.email,
+        COALESCE((SELECT COUNT(*)::int FROM teacher_students ts WHERE ts.teacher_id = u.id AND ts.status = 'accepted'), 0) as student_count
+      FROM users u
+      WHERE u.role = 'teacher'
+      ORDER BY u.first_name, u.last_name
+    `);
+    return result.rows as any[];
+  }
+
+  async changeStudentTeacher(studentId: number, newTeacherId: number): Promise<TeacherStudent> {
+    await db.delete(teacherStudents).where(
+      and(eq(teacherStudents.studentId, studentId))
+    );
+    const result = await db.insert(teacherStudents).values({ teacherId: newTeacherId, studentId, status: "pending" }).returning();
+    return result[0];
   }
 }
 

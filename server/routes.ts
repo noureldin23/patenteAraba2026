@@ -930,15 +930,8 @@ export async function registerRoutes(
 
   app.get("/api/teachers", async (_req: Request, res: Response) => {
     try {
-      const teachers = await storage.getTeachers();
-      const safe = teachers.map(t => ({
-        id: t.id,
-        username: t.username,
-        firstName: t.firstName,
-        lastName: t.lastName,
-        email: t.email,
-      }));
-      res.json(safe);
+      const teachers = await storage.getTeachersWithStudentCounts();
+      res.json(teachers);
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
@@ -1100,6 +1093,20 @@ export async function registerRoutes(
       const teacher = await storage.getStudentTeacher(req.session.userId!);
       if (!teacher) return res.json(null);
       res.json({ id: teacher.id, firstName: teacher.firstName, lastName: teacher.lastName, email: teacher.email });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/student/change-teacher", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { teacherId } = req.body;
+      if (!teacherId) return res.status(400).json({ message: "Teacher ID required" });
+      const teacher = await storage.getUser(teacherId);
+      if (!teacher || teacher.role !== "teacher") return res.status(404).json({ message: "Teacher not found" });
+      const enrollment = await storage.changeStudentTeacher(req.session.userId!, teacherId);
+      await storage.createTeacherNotification(teacherId, req.session.userId!, "enrollment_request", `New enrollment request`);
+      res.json(enrollment);
     } catch (err: any) {
       res.status(500).json({ message: err.message });
     }
