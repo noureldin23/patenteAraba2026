@@ -1098,6 +1098,16 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/student/enrollment", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const enrollment = await storage.getStudentEnrollment(req.session.userId!);
+      if (!enrollment) return res.json(null);
+      res.json(enrollment);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   app.post("/api/student/change-teacher", requireAuth, async (req: Request, res: Response) => {
     try {
       const { teacherId } = req.body;

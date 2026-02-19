@@ -15,6 +15,7 @@ import {
   Check,
   Clock,
   ArrowLeft,
+  Loader2,
 } from "lucide-react";
 
 export default function SelectTeacherPage() {
@@ -32,6 +33,11 @@ export default function SelectTeacherPage() {
     enabled: !!user,
   });
 
+  const { data: enrollment } = useQuery<any>({
+    queryKey: ["/api/student/enrollment"],
+    enabled: !!user,
+  });
+
   const changeMutation = useMutation({
     mutationFn: async (teacherId: number) => {
       const res = await apiRequest("POST", "/api/student/change-teacher", { teacherId });
@@ -39,10 +45,11 @@ export default function SelectTeacherPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/student/teacher"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/student/enrollment"] });
       queryClient.invalidateQueries({ queryKey: ["/api/teachers"] });
       toast({
         title: t(lang, "requestSent"),
-        description: lang === "ar" ? "تم إرسال طلب التسجيل بنجاح" : "Richiesta di iscrizione inviata con successo",
+        description: lang === "ar" ? "تم إرسال طلب التسجيل بنجاح. في انتظار موافقة المعلم" : "Richiesta inviata con successo. In attesa di approvazione dall'insegnante",
       });
     },
     onError: (err: any) => {
@@ -65,6 +72,7 @@ export default function SelectTeacherPage() {
   }
 
   const isLoading = loadingTeachers || loadingCurrent;
+  const pendingTeacherId = enrollment?.status === "pending" ? enrollment.teacherId : null;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8" dir={isRtl ? "rtl" : "ltr"}>
@@ -148,6 +156,7 @@ export default function SelectTeacherPage() {
         <div className="space-y-3">
           {teachers.map((teacher: any) => {
             const isCurrentTeacher = currentTeacher?.id === teacher.id;
+            const isPending = pendingTeacherId === teacher.id;
             const displayName = teacher.first_name && teacher.last_name
               ? `${teacher.first_name} ${teacher.last_name}`
               : teacher.username;
@@ -155,7 +164,7 @@ export default function SelectTeacherPage() {
             return (
               <Card
                 key={teacher.id}
-                className={isCurrentTeacher ? "border-primary/40" : ""}
+                className={isCurrentTeacher ? "border-primary/40" : isPending ? "border-yellow-400/40" : ""}
                 data-testid={`card-teacher-${teacher.id}`}
               >
                 <CardContent className="p-4">
@@ -182,6 +191,11 @@ export default function SelectTeacherPage() {
                           <Check className="w-3 h-3" />
                           {lang === "ar" ? "معلمك" : "Il tuo"}
                         </Badge>
+                      ) : isPending ? (
+                        <Badge variant="secondary" className="gap-1" data-testid={`badge-pending-${teacher.id}`}>
+                          <Clock className="w-3 h-3" />
+                          {t(lang, "enrollmentPending")}
+                        </Badge>
                       ) : (
                         <Button
                           size="sm"
@@ -190,9 +204,9 @@ export default function SelectTeacherPage() {
                           data-testid={`button-select-teacher-${teacher.id}`}
                         >
                           {changeMutation.isPending ? (
-                            <Clock className="w-4 h-4 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
-                            lang === "ar" ? "اختر" : "Scegli"
+                            lang === "ar" ? "طلب" : "Richiedi"
                           )}
                         </Button>
                       )}

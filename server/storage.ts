@@ -76,6 +76,7 @@ export interface IStorage {
   getUnreadNotificationCount(teacherId: number): Promise<number>;
   getTeachersWithStudentCounts(): Promise<any[]>;
   changeStudentTeacher(studentId: number, newTeacherId: number): Promise<TeacherStudent>;
+  getStudentEnrollment(studentId: number): Promise<TeacherStudent | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -692,6 +693,14 @@ export class DatabaseStorage implements IStorage {
       and(eq(teacherStudents.studentId, studentId))
     );
     const result = await db.insert(teacherStudents).values({ teacherId: newTeacherId, studentId, status: "pending" }).returning();
+    return result[0];
+  }
+
+  async getStudentEnrollment(studentId: number): Promise<TeacherStudent | undefined> {
+    const result = await db.select().from(teacherStudents)
+      .where(eq(teacherStudents.studentId, studentId))
+      .orderBy(desc(teacherStudents.createdAt))
+      .limit(1);
     return result[0];
   }
 }
