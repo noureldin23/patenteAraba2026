@@ -730,6 +730,7 @@ function UsersTab() {
   const [newPassword, setNewPassword] = useState("");
   const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [showResetPassword, setShowResetPassword] = useState(false);
+  const [createFormTouched, setCreateFormTouched] = useState(false);
   const { toast } = useToast();
   const { data: users = [], isLoading } = useQuery<User[]>({ queryKey: ["/api/admin/users"] });
   const { data: resetRequests = [] } = useQuery<any[]>({ queryKey: ["/api/admin/reset-requests"] });
@@ -797,7 +798,7 @@ function UsersTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className="text-lg font-semibold">Utenti</h2>
-        <Button data-testid="button-create-user" onClick={() => setCreateDialogOpen(true)}><UserPlus className="h-4 w-4" /> Nuovo utente</Button>
+        <Button data-testid="button-create-user" onClick={() => { setCreateFormTouched(false); setCreateDialogOpen(true); }}><UserPlus className="h-4 w-4" /> Nuovo utente</Button>
       </div>
 
       {resetRequests.length > 0 && (
@@ -941,20 +942,25 @@ function UsersTab() {
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>Username</Label>
-              <Input data-testid="input-create-user-username" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} />
+              <Input data-testid="input-create-user-username" value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} className={createFormTouched && !createForm.username.trim() ? "border-destructive" : ""} />
+              {createFormTouched && !createForm.username.trim() && <p className="text-xs text-destructive">Username obbligatorio</p>}
             </div>
             <div className="grid gap-2">
               <Label>Email</Label>
-              <Input data-testid="input-create-user-email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
+              <Input data-testid="input-create-user-email" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} className={createFormTouched && !createForm.email.trim() ? "border-destructive" : ""} />
+              {createFormTouched && !createForm.email.trim() && <p className="text-xs text-destructive">Email obbligatoria</p>}
+              {createFormTouched && createForm.email.trim() && !createForm.email.includes("@") && <p className="text-xs text-destructive">Email non valida</p>}
             </div>
             <div className="grid gap-2">
               <Label>Password</Label>
               <div className="relative flex items-center">
-                <Input data-testid="input-create-user-password" type={showCreatePassword ? "text" : "password"} value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className="pr-10" />
+                <Input data-testid="input-create-user-password" type={showCreatePassword ? "text" : "password"} value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} className={`pr-10 ${createFormTouched && createForm.password.length < 6 ? "border-destructive" : ""}`} />
                 <button type="button" className="absolute right-2 text-muted-foreground hover:text-foreground transition-colors p-1" onClick={() => setShowCreatePassword(!showCreatePassword)} tabIndex={-1} data-testid="button-toggle-create-password">
                   {showCreatePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
+              {createFormTouched && !createForm.password && <p className="text-xs text-destructive">Password obbligatoria</p>}
+              {createFormTouched && createForm.password && createForm.password.length < 6 && <p className="text-xs text-destructive">La password deve avere almeno 6 caratteri</p>}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
@@ -981,8 +987,13 @@ function UsersTab() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>Annulla</Button>
-            <Button data-testid="button-save-create-user" onClick={() => createMutation.mutate(createForm)} disabled={createMutation.isPending}>
+            <Button variant="outline" onClick={() => { setCreateDialogOpen(false); setCreateFormTouched(false); }}>Annulla</Button>
+            <Button data-testid="button-save-create-user" onClick={() => {
+              setCreateFormTouched(true);
+              if (createForm.username.trim() && createForm.email.trim() && createForm.email.includes("@") && createForm.password.length >= 6) {
+                createMutation.mutate(createForm);
+              }
+            }} disabled={createMutation.isPending}>
               {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Crea utente
             </Button>
