@@ -52,6 +52,7 @@ export const questions = pgTable("questions", {
   isTrue: boolean("is_true").notNull(),
   explanationIt: text("explanation_it").notNull().default(""),
   explanationAr: text("explanation_ar").notNull().default(""),
+  imageUrl: text("image_url"),
   blockCode: text("block_code").notNull().default(""),
   published: boolean("published").notNull().default(true),
 });

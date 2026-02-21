@@ -26,12 +26,13 @@ interface AnswerRecord {
   isCorrect: boolean;
 }
 
-function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId }: {
+function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId, imageUrl }: {
   questionText: string;
   secondaryText: string;
   lang: string;
   onSpeak: () => void;
   questionId: number;
+  imageUrl?: string | null;
 }) {
   const [showTranslation, setShowTranslation] = useState(false);
   const hasTranslation = secondaryText && secondaryText !== questionText;
@@ -42,6 +43,16 @@ function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId }
 
   return (
     <Card className="p-6">
+      {imageUrl && (
+        <div className="flex justify-center mb-4">
+          <img
+            src={imageUrl}
+            alt="Immagine domanda"
+            className="max-h-48 object-contain rounded-lg border"
+            data-testid="img-question"
+          />
+        </div>
+      )}
       <p className="text-base font-medium leading-relaxed" data-testid="text-question">
         {questionText}
       </p>
@@ -262,6 +273,14 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
                     <XCircle className="w-5 h-5 text-red-500 dark:text-red-400 shrink-0 mt-0.5" />
                   )}
                   <div className="flex-1">
+                    {q.imageUrl && (
+                      <img
+                        src={q.imageUrl}
+                        alt="Immagine domanda"
+                        className="max-h-24 object-contain rounded border mb-2"
+                        data-testid={`img-result-${idx}`}
+                      />
+                    )}
                     <p className="text-sm font-medium mb-2">{questionText}</p>
                     <div className="flex items-center gap-4 flex-wrap text-xs">
                       <span className="text-muted-foreground">
@@ -360,6 +379,7 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
         lang={lang}
         onSpeak={speakQuestion}
         questionId={currentQuestion.id}
+        imageUrl={currentQuestion.imageUrl}
       />
 
       <div className="grid grid-cols-2 gap-3">

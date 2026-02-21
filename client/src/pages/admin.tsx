@@ -609,6 +609,7 @@ function QuestionsTab() {
         <TableHeader>
           <TableRow>
             <TableHead>ID</TableHead>
+            <TableHead>Img</TableHead>
             <TableHead>Capitolo</TableHead>
             <TableHead>Testo (IT)</TableHead>
             <TableHead>Vero/Falso</TableHead>
@@ -620,6 +621,13 @@ function QuestionsTab() {
           {filtered.map((q) => (
             <TableRow key={q.id}>
               <TableCell>{q.id}</TableCell>
+              <TableCell>
+                {q.imageUrl ? (
+                  <img src={q.imageUrl} alt="" className="w-10 h-10 object-contain rounded" />
+                ) : (
+                  <span className="text-muted-foreground text-xs">—</span>
+                )}
+              </TableCell>
               <TableCell>{getChapterName(q.chapterId)}</TableCell>
               <TableCell className="max-w-[300px] truncate">{q.textIt}</TableCell>
               <TableCell>

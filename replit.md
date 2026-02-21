@@ -138,6 +138,17 @@ Tabs:
 - teacher_notifications: id, teacherId, studentId, type, message, isRead, createdAt
 - teacher_messages: id, teacherId, studentId, senderRole (teacher/student), message, isRead, createdAt
 
+## Recent Changes (2026-02-21)
+- Imported 7,106 official driving license questions from Ministry PDF (590 pages)
+- Added imageUrl field to questions table for question images (road signs, panels, etc.)
+- Extracted ~3,946 question images to client/public/question-images/
+- Questions organized into 25+ chapters by topic (segnali di pericolo, divieto, obbligo, indicazione, etc.)
+- QuizEngine displays question images above question text during quiz and in results
+- Admin questions table shows image thumbnails
+- Import script: scripts/import-questions.ts (PDF parser with chapter mapping)
+- Added /api/student/enrollment endpoint for enrollment status tracking
+- Select-teacher page shows "Richiedi" button and pending enrollment status
+
 ## Recent Changes (2026-02-13)
 - Added complete teacher management system (schema, storage, routes, UI)
 - Phone field added to users table and registration form
