@@ -24,14 +24,34 @@ import chapter23 from "@/assets/images/chapter-23.png";
 import chapter24 from "@/assets/images/chapter-24.png";
 import chapter25 from "@/assets/images/chapter-25.png";
 
-const chapterImages: Record<number, string> = {
-  1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapter5,
-  6: chapter6, 7: chapter7, 8: chapter8, 9: chapter9, 10: chapter10,
-  11: chapter11, 12: chapter12, 13: chapter13, 14: chapter14, 15: chapter15,
-  16: chapter16, 17: chapter17, 18: chapter18, 19: chapter19, 20: chapter20,
-  21: chapter21, 22: chapter22, 23: chapter23, 24: chapter24, 25: chapter25,
+const chapterImagesById: Record<number, string> = {
+  43: chapter1,   // Definizioni stradali e veicoli
+  2:  chapter2,   // Segnali di pericolo
+  3:  chapter3,   // Segnali di divieto
+  4:  chapter4,   // Segnali di obbligo
+  5:  chapter5,   // Segnali di precedenza
+  8:  chapter8,   // Segnali di indicazione
+  26: chapter6,   // Segnaletica orizzontale
+  27: chapter7,   // Segnalazioni semaforiche
+  28: chapter9,   // Segnali complementari e temporanei
+  29: chapter10,  // Pannelli integrativi
+  30: chapter11,  // Limiti di velocità
+  12: chapter12,  // Distanza di sicurezza
+  31: chapter13,  // Circolazione e manovre
+  33: chapter14,  // Precedenza agli incroci
+  15: chapter15,  // Norme sul sorpasso
+  32: chapter16,  // Fermata, sosta e partenza
+  35: chapter17,  // Circolazione in autostrada
+  34: chapter18,  // Uso delle luci e dispositivi
+  39: chapter19,  // Dispositivi di sicurezza
+  37: chapter20,  // Patenti e documenti
+  36: chapter23,  // Responsabilità e assicurazione
+  40: chapter22,  // Condizioni psicofisiche e primo soccorso
+  41: chapter21,  // Prevenzione incidenti
+  42: chapter24,  // Ambiente e inquinamento
+  38: chapter25,  // Elementi del veicolo
 };
 
-export function getChapterImage(orderNum: number): string | undefined {
-  return chapterImages[orderNum];
+export function getChapterImage(chapterId: number): string | undefined {
+  return chapterImagesById[chapterId];
 }

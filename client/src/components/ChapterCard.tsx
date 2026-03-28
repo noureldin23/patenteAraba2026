@@ -29,7 +29,7 @@ export function ChapterCard({ chapter, questionsCount = 0, progress = 0 }: Chapt
   const title = lang === "ar" ? chapter.titleAr : chapter.titleIt;
   const category = lang === "ar" ? chapter.categoryAr : chapter.categoryIt;
   const IconComponent = iconMap[chapter.iconName] || BookOpen;
-  const chapterImage = getChapterImage(chapter.orderNum);
+  const chapterImage = getChapterImage(chapter.id);
 
   const getStatus = () => {
     if (progress === 0) return { label: t(lang, "notStarted"), variant: "secondary" as const };
