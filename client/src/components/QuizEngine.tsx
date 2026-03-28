@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight, Trophy, RotateCcw, Home, Send, Volume2, Languages } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, ChevronLeft, ChevronRight, Trophy, RotateCcw, Home, Send, Volume2, VolumeX, Languages } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Question } from "@shared/schema";
 import { Link } from "wouter";
@@ -26,11 +26,13 @@ interface AnswerRecord {
   isCorrect: boolean;
 }
 
-function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId, imageUrl }: {
+function QuestionCard({ questionText, secondaryText, lang, onSpeak, onStop, isSpeaking, questionId, imageUrl }: {
   questionText: string;
   secondaryText: string;
   lang: string;
-  onSpeak: () => void;
+  onSpeak: (text: string, locale: string) => void;
+  onStop: () => void;
+  isSpeaking: boolean;
   questionId: number;
   imageUrl?: string | null;
 }) {
@@ -40,6 +42,9 @@ function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId, 
   useEffect(() => {
     setShowTranslation(false);
   }, [questionId]);
+
+  const primaryLocale = lang === "ar" ? "ar-SA" : "it-IT";
+  const secondaryLocale = lang === "ar" ? "it-IT" : "ar-SA";
 
   return (
     <Card className="p-6">
@@ -59,18 +64,24 @@ function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId, 
       <div className="flex items-center gap-2 mt-3">
         <Button
           size="sm"
-          variant="ghost"
-          onClick={onSpeak}
+          variant={isSpeaking ? "secondary" : "ghost"}
+          onClick={isSpeaking ? onStop : () => onSpeak(questionText, primaryLocale)}
           className="gap-1.5 text-muted-foreground"
           data-testid="button-speak-question"
         >
-          <Volume2 className="w-4 h-4" />
-          {lang === "ar" ? "استمع" : "Ascolta"}
+          {isSpeaking ? (
+            <VolumeX className="w-4 h-4 text-red-500" />
+          ) : (
+            <Volume2 className="w-4 h-4" />
+          )}
+          {isSpeaking
+            ? (lang === "ar" ? "إيقاف" : "Stop")
+            : (lang === "ar" ? "استمع" : "Ascolta")}
         </Button>
         {hasTranslation && (
           <Button
             size="sm"
-            variant="ghost"
+            variant={showTranslation ? "secondary" : "ghost"}
             onClick={() => setShowTranslation(!showTranslation)}
             className="gap-1.5 text-muted-foreground"
             data-testid="button-translate-question"
@@ -92,14 +103,7 @@ function QuestionCard({ questionText, secondaryText, lang, onSpeak, questionId, 
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              if (!("speechSynthesis" in window)) return;
-              window.speechSynthesis.cancel();
-              const u = new SpeechSynthesisUtterance(secondaryText);
-              u.lang = lang === "ar" ? "it-IT" : "ar-SA";
-              u.rate = 0.9;
-              window.speechSynthesis.speak(u);
-            }}
+            onClick={() => onSpeak(secondaryText, secondaryLocale)}
             className="gap-1.5 text-muted-foreground mt-2"
             data-testid="button-speak-translation"
           >
@@ -123,6 +127,7 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
   const [results, setResults] = useState<AnswerRecord[]>([]);
   const [saving, setSaving] = useState(false);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const totalQuestions = questions.length;
@@ -148,6 +153,13 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
       if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  }, [currentIndex]);
 
   const handleAnswer = (answer: boolean) => {
     const newAnswers = new Map(answers);
@@ -317,13 +329,22 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
   const answeredCount = answers.size;
   const progressPercent = (answeredCount / totalQuestions) * 100;
 
-  const speakQuestion = () => {
+  const speakText = (text: string, locale: string) => {
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(questionText);
-    utterance.lang = lang === "ar" ? "ar-SA" : "it-IT";
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = locale;
     utterance.rate = 0.9;
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    setIsSpeaking(true);
     window.speechSynthesis.speak(utterance);
+  };
+
+  const stopSpeaking = () => {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    setIsSpeaking(false);
   };
 
   return (
@@ -377,7 +398,9 @@ export function QuizEngine({ questions, mode, chapterId, onRetake }: QuizEngineP
         questionText={questionText}
         secondaryText={secondaryText}
         lang={lang}
-        onSpeak={speakQuestion}
+        onSpeak={speakText}
+        onStop={stopSpeaking}
+        isSpeaking={isSpeaking}
         questionId={currentQuestion.id}
         imageUrl={currentQuestion.imageUrl}
       />
